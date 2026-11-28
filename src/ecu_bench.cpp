@@ -20,7 +20,7 @@ struct Scenario {
 };
 
 void print_usage() {
-    std::cout << "Usage: ecu_bench --fault <power_drop|message_loss|recovery_incomplete> "
+    std::cout << "Usage: ecu_bench --fault <power_drop|message_loss|recovery_incomplete|nominal_exchange|partial_capture|divergent_trace> "
                  "--case-id <id> --run-id <id> --oracle-file <path> [--interactive]\n";
 }
 
@@ -59,6 +59,26 @@ Scenario scenario_for(const std::string& fault) {
             {2, "persistence_interrupted"},
             {3, "recovery_started"},
             {4, "module_not_ready"},
+        }};
+    }
+    if (fault == "nominal_exchange") {
+        return {fault, "diagnostic_exchange_completed", {
+            {1, "diagnostic_request"},
+            {2, "diagnostic_response"},
+            {3, "module_ready"},
+        }};
+    }
+    if (fault == "partial_capture") {
+        return {fault, "capture_ended_before_recovery", {
+            {1, "diagnostic_request"},
+            {2, "response_timeout"},
+        }};
+    }
+    if (fault == "divergent_trace") {
+        return {fault, "visible_sequence_outside_catalogue", {
+            {1, "diagnostic_request"},
+            {2, "response_timeout"},
+            {3, "module_ready"},
         }};
     }
     throw std::invalid_argument("unknown fault scenario: " + fault);

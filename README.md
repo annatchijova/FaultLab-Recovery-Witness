@@ -179,6 +179,41 @@ Level 1 loop is still an open decision in
 the candidate presentation format available, it does not settle that
 question.
 
+### Review a case in the browser
+
+Start the local workspace with the existing host executable:
+
+```bash
+python3 tools/serve_review.py --bench build/ecu_bench
+```
+
+Open `http://127.0.0.1:8765` and answer the workshop questions. Review and
+edit the draft, select the evaluation source, and confirm. The workspace
+validates the confirmed answers and creates the sealed JSON case for download.
+A host run uses fresh simulated events. Choose **No bench trace** to record the
+mechanic's evidence without a simulator run.
+
+The six host scenarios cover module power loss, transport message loss,
+incomplete recovery, a nominal exchange, a partial capture, and a trace outside
+the reference catalogue. The simulated outcome appears alongside the bounded
+vehicle decision. Sample results and imports of sealed case files (up to 1 MiB)
+are also available. The workspace shows the event sequence,
+competing hypotheses, the vehicle decision and its scope, mechanic-reported
+evidence, and integrity checks. Download PDF uses the existing report renderer.
+Historical cases that pass the readable checks show an evidence warning when
+the event chain is unavailable.
+
+To enable AI synthesis, set `OPENAI_API_KEY` in the server's environment and
+add `--openai-intake` to the command. **Synthesize with OpenAI** sends only the
+questionnaire answers and returns an editable draft. **Prepare local draft**
+keeps the answers on the machine. Assessment runs after explicit confirmation
+using the validated record and independently collected simulated events.
+
+Omit `--bench` to use the intake and review existing cases without a native build. The workspace
+uses the Python standard library and local browser assets. Demo generation uses
+the host bench, and each demo's private oracle is removed with its temporary
+directory before the workspace starts.
+
 Passing `--narrative-output path/to/narrative.json` writes an optional
 `case-narrative.v1` artifact beside the sealed case file. It is produced
 strictly after the case file is sealed, by a narration-only layer that cannot
@@ -192,7 +227,7 @@ key is read at call time only and is never logged.
 
 ## Current evidence limits
 
-The host bench contains three fixed development scenarios. Replaying them tests
+The host bench contains fixed development scenarios. Replaying them tests
 repeatability and protocol behavior. It does not estimate performance on
 independent cases or establish that a simulated mechanism occurred in a
 vehicle. No independently acquired recorder data or held-out measurements are

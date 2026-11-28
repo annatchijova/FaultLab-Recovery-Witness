@@ -1,11 +1,13 @@
 """Plan public event observations against the finite host fixture catalogue."""
 
 SIGNATURES = {
+    "H0": ("diagnostic_request", "diagnostic_response", "module_ready"),
     "H1": ("diagnostic_request", "response_timeout", "module_restart", "module_initialized"),
     "H2": ("diagnostic_request", "response_timeout", "transport_recovered"),
     "H3": ("diagnostic_request", "persistence_interrupted", "recovery_started", "module_not_ready"),
 }
 QUESTIONS = {
+    "H0": "Can a trace from the incident be compared with this nominal exchange?",
     "H1": "Is module initialization recorded at the time of the communication loss?",
     "H2": "Does communication resume while the module's recorded uptime continues?",
     "H3": "Does the module report a ready state after the recorded recovery attempt?",
@@ -51,7 +53,7 @@ def assess(events, case_id):
         "schema_version": "host-signature-assessment.v1",
         "scope": "Ordered public events from one simulated host fixture",
         "requested_experiment": "Capture an ordered diagnostic exchange through restart, transport recovery or readiness.",
-        "reason": "The three fixtures share a request but predict different recovery sequences.",
+        "reason": "The reference signatures share a request and predict different subsequent events.",
         "steps": steps,
         "matched_hypothesis": match,
         "candidate_prefixes": candidates,

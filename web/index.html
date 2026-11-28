@@ -1,0 +1,167 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <meta name="theme-color" content="#101612">
+  <title>Case Workspace | Recovery Witness</title>
+  <link rel="stylesheet" href="/style.css">
+  <script defer src="/app.js"></script>
+</head>
+<body>
+  <a class="skip" href="#main">Skip to case workspace</a>
+  <header class="top">
+    <div class="frame masthead">
+      <a class="brand" href="/"><span class="mark" aria-hidden="true"></span> Recovery<span>Witness</span></a>
+      <span class="local"><i aria-hidden="true"></i> LOCAL WORKSPACE</span>
+    </div>
+  </header>
+  <main id="main" class="frame">
+    <section class="intro" aria-labelledby="workspace">
+      <div class="intro-copy">
+        <p class="eyebrow">ECU DIAGNOSTIC EVIDENCE</p>
+        <h1 id="workspace">Case workspace<span>.</span></h1>
+        <p>Answer a few workshop questions, review the mechanic record, and evaluate it with a simulated bench trace.</p>
+      </div>
+      <div class="hero-graphic" aria-hidden="true">
+        <div class="circuit"></div><div class="chip"><span></span></div>
+      </div>
+    </section>
+    <details class="panel judge-guide" id="judge-guide">
+      <summary>Judge questions</summary>
+      <p>Pick a question to inspect the evidence behind the answer.</p>
+      <ul id="judge-prompts" class="judge-prompts"></ul>
+    </details>
+    <section class="panel intake" aria-labelledby="intake-title">
+      <div class="panel-head">
+        <p id="intake-step" class="eyebrow">1 / 2 · WORKSHOP INTAKE</p>
+        <h2 id="intake-title" tabindex="-1">What did you observe?</h2>
+        <p id="intake-help">Describe what you saw. Leave unknown details blank.</p>
+      </div>
+      <form id="intake-form">
+        <fieldset id="intake-fields">
+          <legend class="sr-only">Mechanic observations</legend>
+          <div class="intake-grid">
+            <label for="symptom">What happened?
+              <textarea id="symptom" name="symptom" maxlength="500" required rows="3"></textarea>
+            </label>
+            <label for="conditions">When does it happen?
+              <textarea id="conditions" name="conditions" maxlength="500" rows="3"></textarea>
+            </label>
+            <label for="dtcs">Which trouble codes did you read?
+              <input id="dtcs" name="dtcs" maxlength="500" placeholder="U0100, P0562">
+            </label>
+            <label for="scanner">What else did the scanner show?
+              <input id="scanner" name="scanner" maxlength="500">
+            </label>
+            <details class="intake-extra">
+              <summary>Scanner snapshot, measurements, and repair history</summary>
+              <label for="freeze-frame">What did the scanner snapshot show when the code was stored?
+                <input id="freeze-frame" name="freeze_frame" maxlength="500" placeholder="Engine speed, battery voltage, or other readings">
+              </label>
+              <div class="measurement-grid">
+                <label for="measurement-name">What did you measure?
+                  <input id="measurement-name" name="measurement_name" maxlength="500">
+                </label>
+                <label for="measurement-value">What was the reading?
+                  <input id="measurement-value" name="measurement_value" maxlength="500">
+                </label>
+                <label for="measurement-unit">Unit
+                  <input id="measurement-unit" name="measurement_unit" maxlength="500">
+                </label>
+              </div>
+              <label for="history">What checks or repairs have already been done?
+                <textarea id="history" name="history" maxlength="500" rows="2"></textarea>
+              </label>
+            </details>
+          </div>
+          <div id="intake-confirm" class="intake-confirm" hidden>
+            <label for="intake-scenario">Evaluation source
+              <select id="intake-scenario"><option value="">No bench trace</option></select>
+            </label>
+          </div>
+          <div class="intake-actions">
+            <button id="intake-primary" type="submit" class="primary">Prepare local draft</button>
+            <button id="intake-ai" type="submit" hidden>Synthesize with OpenAI</button>
+            <button id="intake-back" type="button" hidden>Back to answers</button>
+            <button id="intake-sample" type="button">Use sample answers</button>
+          </div>
+        </fieldset>
+      </form>
+      <p id="intake-status" class="status" role="status"></p>
+    </section>
+    <div class="toolbar">
+      <div class="choose">
+        <label class="button primary file-button">Open case JSON
+          <input id="file" type="file" accept=".json,application/json">
+        </label>
+        <div id="demos" class="demos" hidden>
+          <label for="scenario" class="sr-only">Simulated host scenario</label>
+          <select id="scenario"></select>
+          <button id="demo" type="button">Open sample result</button>
+        </div>
+      </div>
+      <div class="choose">
+        <button id="download-case" type="button" disabled>Save case</button>
+        <button id="pdf" class="export" type="button" disabled>Download PDF <span aria-hidden="true">↓</span></button>
+      </div>
+    </div>
+    <p id="status" class="status" role="status"></p>
+    <section id="empty" class="empty panel">
+      <h2>Open a sealed case</h2>
+      <p>Complete the workshop intake, open a sample result, or import an existing case.</p>
+    </section>
+    <div id="case" hidden>
+      <div class="case-heading">
+        <div><p id="source" class="eyebrow"></p><h2 id="case-id" tabindex="-1"></h2></div>
+        <span id="integrity-badge" class="badge"></span>
+      </div>
+      <section id="finding" class="panel finding" aria-labelledby="finding-title" hidden>
+        <p class="eyebrow">FINDING FROM THE SIMULATED TRACE</p>
+        <h3 id="finding-title"></h3>
+        <p id="finding-context"></p>
+        <div class="finding-evidence">
+          <div><h4 id="finding-step"></h4><p id="finding-observed"></p></div>
+          <div><h4>Other signatures predicted</h4><ul id="finding-alternatives"></ul></div>
+        </div>
+      </section>
+      <div class="metrics">
+        <section class="metric lab-metric"><h3>Simulated bench result</h3><p id="lab-result"></p></section>
+        <section class="metric"><h3>Case seal</h3><p id="seal"></p></section>
+        <section class="metric"><h3>Event chain</h3><p id="chain"></p></section>
+        <section class="metric"><h3>Host events</h3><p id="event-count"></p></section>
+      </div>
+      <div class="workspace-grid">
+        <section class="panel">
+          <div class="panel-head"><h3>Host event sequence</h3><p>Recorded order in the simulation</p></div>
+          <ol id="events" class="timeline"></ol>
+          <p id="no-events" hidden>No host events recorded.</p>
+        </section>
+        <section class="panel decision">
+          <div class="panel-head"><h3>Follow-up on the vehicle</h3></div>
+          <p id="scope"></p>
+          <div class="next"><h4>Next observation for human review</h4><p id="next"></p></div>
+          <p class="vehicle-status">Vehicle decision <strong id="decision"></strong></p>
+        </section>
+        <section class="panel wide">
+          <div class="panel-head"><h3>Competing hypotheses</h3><p id="assessment"></p></div>
+          <ul id="hypotheses" class="hypotheses"></ul>
+        </section>
+        <section class="panel" id="mechanic">
+          <div class="panel-head"><h3>Mechanic-reported evidence</h3></div>
+          <ul id="observations"></ul>
+          <div id="record"></div>
+        </section>
+        <section class="panel custody">
+          <div class="panel-head"><h3>Case integrity</h3></div>
+          <p>SHA-256</p>
+          <code id="digest"></code>
+          <ul id="issues" hidden></ul>
+          <p>The hashes check integrity of the received data. Producer identity and capture provenance require independent evidence.</p>
+        </section>
+      </div>
+    </div>
+  </main>
+  <footer class="frame">Recovery Witness <span>Local case review</span></footer>
+</body>
+</html>

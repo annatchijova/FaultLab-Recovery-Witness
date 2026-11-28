@@ -1,0 +1,213 @@
+"""Serve the local Recovery Witness case workspace."""
+
+import argparse
+import json
+import os
+import subprocess
+import sys
+import tempfile
+from http.server import BaseHTTPRequestHandler, ThreadingHTTPServer
+from pathlib import Path
+
+from export_report_pdf import build_pdf
+from review_case import report
+from verify_case import parse_document, verify_document
+
+ROOT = Path(__file__).resolve().parents[1]
+sys.path.insert(0, str(ROOT / "python"))
+
+from mechanic_intake import answers, evaluate, openai_draft
+from recovery_witness.narrator_openai import DEFAULT_MODEL
+
+MAX_CASE = 1024 * 1024
+SCENARIOS = ("power_drop", "message_loss", "recovery_incomplete",
+             "nominal_exchange", "partial_capture", "divergent_trace")
+ASSETS = {
+    "/": ("index.html", "text/html; charset=utf-8"),
+    "/style.css": ("style.css", "text/css; charset=utf-8"),
+    "/app.js": ("app.js", "text/javascript; charset=utf-8"),
+}
+
+
+def demo_cases(bench):
+    cases = {}
+    with tempfile.TemporaryDirectory(prefix="recovery-witness-") as directory:
+        for scenario in SCENARIOS:
+            path = Path(directory) / f"{scenario}.json"
+            subprocess.run([
+                sys.executable, "-m", "recovery_witness.cli", "--bench", str(bench),
+                "--fault", scenario, "--case-id", f"HOST-{scenario.replace('_', '-')}",
+                "--mechanic-observation", "Training example: intermittent diagnostic communication.",
+                "--dtc", "U0100", "--output", str(path),
+                "--oracle-file", str(path.with_suffix(".oracle.json")),
+            ], env={**os.environ, "PYTHONPATH": str(ROOT / "python")},
+                stdout=subprocess.DEVNULL, timeout=30, check=True)
+            cases[scenario] = path.read_bytes()
+    return cases
+
+
+def review(data):
+    document = parse_document(data)
+    verification = verify_document(document)
+    if not verification["readable"]:
+        raise ValueError(" / ".join(verification["issues"]))
+    # The text consumer also checks the fields it needs for review and export.
+    report(data)
+    payload = document["payload"]
+    if "mechanic_record" in payload:
+        record = payload["mechanic_record"]
+        if not isinstance(record["dtcs"], list):
+            raise ValueError("Reported DTCs must be a list.")
+        if record.get("freeze_frame"):
+            record["freeze_frame"] = json.dumps(record["freeze_frame"], indent=2, ensure_ascii=True)
+        for measurement in record["measurements"]:
+            measurement["value"] = str(measurement["value"])
+    return {"payload": payload, "sha256": document["sha256"], "verification": verification}
+
+
+class Workspace(BaseHTTPRequestHandler):
+    def setup(self):
+        self.request.settimeout(10)
+        super().setup()
+
+    def respond(self, status, data, media_type, *, attachment=False):
+        self.send_response(status)
+        self.send_header("Content-Type", media_type)
+        self.send_header("Content-Length", str(len(data)))
+        self.send_header("Cache-Control", "no-store")
+        self.send_header("X-Content-Type-Options", "nosniff")
+        self.send_header("Content-Security-Policy",
+                         "default-src 'self'; object-src 'none'; base-uri 'none'; frame-ancestors 'none'")
+        if attachment:
+            self.send_header("Content-Disposition", 'attachment; filename="case-report.pdf"')
+        self.end_headers()
+        self.wfile.write(data)
+
+    def json(self, status, data):
+        self.respond(status, json.dumps(data, ensure_ascii=True).encode(), "application/json")
+
+    def allowed_host(self):
+        if self.headers.get("Host") == f"127.0.0.1:{self.server.server_port}":
+            return True
+        self.json(403, {"error": "Open the workspace using its 127.0.0.1 address."})
+        return False
+
+    def do_GET(self):
+        if not self.allowed_host():
+            return
+        if self.path in ASSETS:
+            name, media_type = ASSETS[self.path]
+            self.respond(200, (ROOT / "web" / name).read_bytes(), media_type)
+        elif self.path == "/favicon.ico":
+            self.respond(204, b"", "image/x-icon")
+        elif self.path == "/api/intake-options":
+            self.json(200, {"openai": self.server.intake_model is not None,
+                            "scenarios": list(self.server.cases)})
+        elif self.path == "/api/demos":
+            self.json(200, list(self.server.cases))
+        elif self.path.startswith("/api/demo/") and self.path[10:] in self.server.cases:
+            self.respond(200, self.server.cases[self.path[10:]], "application/json")
+        else:
+            self.json(404, {"error": "Workspace route not found."})
+
+    def do_POST(self):
+        if not self.allowed_host():
+            return
+        origin = self.headers.get("Origin")
+        if origin is not None and origin != f"http://127.0.0.1:{self.server.server_port}":
+            self.json(403, {"error": "Open cases from the local workspace."})
+            return
+        if self.path not in ("/api/review", "/api/pdf", "/api/draft", "/api/evaluate"):
+            self.json(404, {"error": "Workspace route not found."})
+            return
+        if self.headers.get_content_type() != "application/json":
+            self.json(415, {"error": "Select a sealed case JSON file."})
+            return
+        raw_length = self.headers.get("Content-Length", "")
+        if (self.headers.get("Transfer-Encoding") or len(self.headers.get_all("Content-Length", [])) != 1
+                or not raw_length.isascii() or not raw_length.isdecimal() or len(raw_length) > 10):
+            self.json(400, {"error": "Invalid case length."})
+            return
+        length = int(raw_length)
+        if length > MAX_CASE:
+            self.json(413, {"error": "Select a case file of 1 MiB or smaller."})
+            return
+        try:
+            data = self.rfile.read(length)
+        except TimeoutError:
+            self.json(408, {"error": "Timed out while receiving the case."})
+            return
+        if len(data) != length:
+            self.json(400, {"error": "The case file was incomplete."})
+            return
+        try:
+            if self.path == "/api/draft":
+                return self.handle_draft(parse_document(data))
+            if self.path == "/api/evaluate":
+                return self.handle_evaluation(parse_document(data))
+            if self.path == "/api/review":
+                result = review(data)
+            else:
+                result = build_pdf(report(data))
+        except (ValueError, TypeError, KeyError, AttributeError, RecursionError) as error:
+            self.json(422, {"error": f"Cannot open case. {error}"})
+            return
+        except (RuntimeError, OSError) as error:
+            self.json(503, {"error": str(error) if self.path == "/api/draft"
+                            else "The host bench could not complete this run."})
+            return
+        if self.path == "/api/review":
+            self.json(200, result)
+        else:
+            self.respond(200, result, "application/pdf", attachment=True)
+
+    def handle_draft(self, data):
+        if not isinstance(data, dict) or set(data) != {"answers", "mode"}:
+            raise ValueError("Invalid intake request.")
+        original = answers(data["answers"])
+        mode = data["mode"]
+        if mode == "local":
+            draft = original
+        elif mode == "openai" and self.server.intake_model is not None:
+            draft = openai_draft(original, self.server.intake_model)
+        else:
+            raise ValueError("This synthesis mode is unavailable.")
+        self.json(200, {"draft": draft, "mode": mode})
+
+    def handle_evaluation(self, data):
+        if not isinstance(data, dict) or set(data) != {"confirmed", "scenario"}:
+            raise ValueError("Confirm the mechanic record and select an evaluation.")
+        scenario = data["scenario"]
+        if not isinstance(scenario, str) or (scenario and scenario not in self.server.cases):
+            raise ValueError("Select an available host scenario.")
+        result = evaluate(data["confirmed"], scenario, self.server.bench)
+        self.respond(200, result, "application/json")
+
+
+def main():
+    parser = argparse.ArgumentParser(description=__doc__)
+    parser.add_argument("--port", type=int, default=8765)
+    parser.add_argument("--bench", type=Path, help="Generate the simulated host demos at startup.")
+    parser.add_argument("--openai-intake", action="store_true",
+                        help="Enable opted-in OpenAI synthesis of mechanic answers.")
+    parser.add_argument("--intake-model", default=DEFAULT_MODEL)
+    args = parser.parse_args()
+    cases = {}
+    if args.bench is not None:
+        try:
+            cases = demo_cases(args.bench.resolve())
+        except (OSError, subprocess.SubprocessError) as error:
+            print(f"Host demos unavailable. Case import is available. {error}", file=sys.stderr)
+    with ThreadingHTTPServer(("127.0.0.1", args.port), Workspace) as server:
+        server.cases = cases
+        server.bench = args.bench.resolve() if cases else None
+        server.intake_model = args.intake_model if args.openai_intake else None
+        print(f"Recovery Witness at http://127.0.0.1:{server.server_port}", flush=True)
+        try:
+            server.serve_forever()
+        except KeyboardInterrupt:
+            pass
+
+
+if __name__ == "__main__":
+    main()
