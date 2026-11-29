@@ -1,13 +1,13 @@
 # Deferred Proposal — Direct Recovery Witness for Real Vehicles
 
-**Status:** Rejected for the current hackathon; retained as a future research direction
+**Status:** Rejected for the current project-sprint; retained as a future research direction
 
 This document preserves an earlier and more ambitious direction: treating
 Recovery Witness as a system that could directly establish the recovery state of
 a real ECU or vehicle after an interrupted operation.
 
 The idea is valuable, but it is not a realistic commitment for the current
-hackathon. The proposal is deferred because its claims would depend on logistics,
+project-sprint. The proposal is deferred because its claims would depend on logistics,
 hardware, validated models, and safety controls that are not currently available.
 
 ## The earlier proposal
@@ -25,7 +25,7 @@ In its strongest form, the system could have been interpreted as an auditor of a
 real vehicle or ECU. That interpretation is too strong for a generic virtual ECU
 running on QEMU and too risky without validated hardware and procedures.
 
-## Why it is rejected for this hackathon
+## Why it is rejected for this project-sprint
 
 ### Logistics
 
@@ -36,7 +36,7 @@ running on QEMU and too risky without validated hardware and procedures.
   access to the vehicle.
 - A useful validation campaign would require repeated tests across modules,
   vehicle configurations, operating conditions, and fault mechanisms.
-- The hackathon timeline does not support establishing that operational campaign
+- The project-sprint timeline does not support establishing that operational campaign
   while also building the agent, witness, harness, QNX bench, and evidence
   workflow.
 
@@ -62,7 +62,7 @@ running on QEMU and too risky without validated hardware and procedures.
 - Real-vehicle measurements require the mechanic's judgment, vehicle-specific
   procedures, and appropriate safeguards.
 - Claims about production safety, roadworthiness, or reliable recovery would
-  require validation outside a hackathon prototype.
+  require validation outside a project-sprint prototype.
 
 ### Scope and evidence
 
@@ -76,7 +76,7 @@ running on QEMU and too risky without validated hardware and procedures.
 
 ## Decision
 
-For the current hackathon, Recovery Witness will be framed as an automotive
+For the current project-sprint, Recovery Witness will be framed as an automotive
 electronic-fault investigation laboratory:
 
 ```text

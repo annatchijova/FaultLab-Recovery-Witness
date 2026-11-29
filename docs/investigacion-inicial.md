@@ -8,7 +8,7 @@ Sin embargo, ese trabajo no combina, hasta donde pude verificar, **trazas de RTO
 
 AUTOSAR reconoce explícitamente que las actualizaciones pueden ser interrumpibles, que el software anterior debe conservarse durante activación y que, ante errores, puede ser necesario efectuar rollback; también advierte que una actualización distribuida puede obligar a revertir ECUs dependientes. NHTSA, por su parte, señala que la pérdida de energía durante programación es un problema de robustez real y que las actualizaciones remotas exigen que el vehículo quede en un estado recuperable. Esto da una justificación industrial mucho más fuerte que “simulamos una ECU porque QNX se usa en autos”.
 
-La tesis técnica que propondría para el hackathon sería:
+La tesis técnica que propondría para el project-sprint sería:
 
 > **Después de una interrupción, un reinicio exitoso no demuestra una recuperación correcta. Recovery Witness reconstruye qué ocurrió, prueba invariantes del estado persistido y permite a un LLM formular y falsar explicaciones alternativas mediante experimentos reproducibles.**
 
@@ -425,6 +425,6 @@ Eso, paradójicamente, haría el proyecto más serio. Si Isolation Forest o una 
 
 El gap que encontré puede expresarse con bastante precisión: hay trabajos sobre **actualización robusta y rollback automotriz**, trabajos sobre **diagnóstico transaccional de reprogramación**, herramientas de **crash-consistency/fault injection**, datasets de **anomalías y fallas CAN**, y trabajos recientes sobre **LLMs que depuran mediante hipótesis e intervenciones**; lo que no encontré es una plataforma abierta que una esas líneas en un entorno RTOS automotriz y trate la recuperación como un problema forense basado en evidencia, con un agente abductivo y una evaluación explícita de ML bajo fallas no vistas.
 
-Para un hackathon, además, tiene una demo extraordinariamente comprimible: ejecución sana → corte en punto crítico → reboot → evidencia contradictoria → LLM formula dos hipótesis → selecciona un experimento → una se refuta → witness conserva `INDETERMINATE` o emite un resultado respaldado por invariantes. **La IA hace algo visible, QNX hace algo visible y la ingeniería de recuperación hace algo visible en menos de tres minutos.**
+Para un project-sprint, además, tiene una demo extraordinariamente comprimible: ejecución sana → corte en punto crítico → reboot → evidencia contradictoria → LLM formula dos hipótesis → selecciona un experimento → una se refuta → witness conserva `INDETERMINATE` o emite un resultado respaldado por invariantes. **La IA hace algo visible, QNX hace algo visible y la ingeniería de recuperación hace algo visible en menos de tres minutos.**
 
 Y, a diferencia de meter un chatbot en una ECU porque “el track pide innovación”, acá el LLM realmente tiene un trabajo que los mecanismos deterministas no hacen: **decidir qué pregunta conviene hacer a continuación cuando todavía no sabemos qué ocurrió.**
