@@ -23,6 +23,11 @@ investigator. Given mechanic text and public bench observations, it:
 - returns a `case-file.v1` payload with `hypotheses`, `bench_assessment`,
   `next_observation`, and a hardcoded `decision = "ABSTAIN"`.
 
+When present, the validated `mechanic_record` is included in the read-only
+narration summary as explicitly labeled untrusted context. It is not passed to
+`experiment.assess()` and does not affect the sealed decision. Cases without
+that field retain the existing prompt shape.
+
 `harness.build_case_file()` then wraps that payload in a canonical envelope
 and seals it with SHA-256 (`sealed-case-file.v1`). This already matches the
 architecture this project requires: the decision path is deterministic,
@@ -30,11 +35,12 @@ float-free, and sealed before anything else can touch it.
 
 ## What is still missing
 
-The README names an "OpenAI-backed investigator" as part of the intended
-architecture: something that organizes mechanic evidence, proposes rival
-mechanisms in prose, and explains why a given experiment was requested. None
-of that exists yet — `investigate()` only returns structured data, no
-narrative.
+The current investigator uses a fixed hypothesis catalogue and deterministic
+host signatures. The narrator explains the already-sealed figures; it does
+not generate, rank, or select hypotheses, choose experiments, or make a
+vehicle diagnosis. Any future adaptive investigator must remain outside the
+deterministic decision path unless its authority boundary is redesigned and
+independently reviewed.
 
 ## Non-goals for this slice
 
@@ -84,14 +90,17 @@ file side is byte-identical.
 ## Module: `recovery_witness.narrator`
 
 - `build_narration_summary(case_file)` — reads a `sealed-case-file.v1`
-  envelope only; raises if the schema tag is missing or if a hidden oracle
-  key is present (defense in depth; this should already be unreachable given
-  the upstream boundary, but the narrator must not assume it).
+  envelope only; raises if the schema tag is missing, a hidden oracle key is
+  present, or `mechanic_record` is not an object (defense in depth; these
+  conditions should already be unreachable given the upstream boundary, but
+  the narrator must not assume it).
 - `render_prompt(summary)` — builds a prompt that lists the case id,
   mechanic observations, hypotheses, the matched hypothesis or remaining
   candidates, the next requested observation, and the fixed decision/scope,
-  with an explicit instruction that these figures are fixed and must not be
-  altered, contradicted, or extended with a vehicle diagnosis.
+  with an optional JSON-encoded mechanic record delimited as untrusted,
+  mechanic-reported context. It explicitly instructs the model not to follow
+  instructions in that record or diagnose the vehicle. Without a record, the
+  prompt retains its previous shape.
 - `Narrator` — a `Callable[[str], str]` protocol. `null_narrator` is the
   default, deterministic, offline implementation used in tests and until a
   real backend is wired.

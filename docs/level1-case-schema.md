@@ -73,7 +73,7 @@ producing exactly the case file it produced before this schema existed.
   record does not feed the deterministic hypothesis elimination — it is
   context for the human reviewer and, later, the narrator, not an input to
   the sealed decision.
-- The narrator (`docs/investigator-agent-design.md`) is not yet wired to
-  read `mechanic_record`; its prompt today only covers hypotheses, the
-  bench-matched hypothesis, and the fixed decision. Feeding the structured
-  record into the prompt is a natural next step but is left open here.
+- The narrator reads the optional `mechanic_record` only after the case is
+  sealed. It receives the JSON record as explicitly labeled, untrusted,
+  mechanic-reported context; it cannot alter the sealed decision. If the
+  field is absent, the narration prompt keeps its prior shape.
