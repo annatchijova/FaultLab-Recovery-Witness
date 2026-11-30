@@ -242,6 +242,14 @@ An early environment check should verify the toolchain, QNX APIs, tracing path,
 persistence behavior, IPC requirements, and QEMU feasibility. This reduces
 schedule risk; it is not an attempt to build the complete QNX level early.
 
+The SDK, cross-compilation, and QEMU runtime smoke checks are recorded in
+[`qnx-environment.md`](qnx-environment.md). An x86-64 QNX image reached startup
+completion and ran the bench smoke checks. A core file confirms that `sshd`
+faulted during startup, though its cause is unknown. AArch64 cross-compilation
+passed, but QEMU image construction is blocked by a missing startup binary;
+host-output parity and the Level 3 IPC, persistence, interruption, timing, and
+tracing contract remain unverified.
+
 Level 3 acceptance requires evidence that the same investigation question and
 event meanings survive the platform transition. A successful compilation or
 boot is not enough.

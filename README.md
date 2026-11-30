@@ -97,6 +97,9 @@ and not a claim that QEMU reproduces a physical CAN bus, electrical noise, power
 behavior, or a commercial ECU. Validated hardware or models would be required
 for those claims.
 
+The current SDK installation, cross-compilation, and x86-64 QNX runtime smoke
+evidence are recorded in [`docs/qnx-environment.md`](docs/qnx-environment.md).
+
 The proposed implementation split is:
 
 - **C++17:** portable native bench, virtual ECU components, fault injector,
