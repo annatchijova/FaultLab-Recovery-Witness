@@ -381,5 +381,7 @@ states, residual risks, and observable triggers for the later cross-audit.
 The follow-up also addressed two source-level candidates recorded below the
 line: caller-selected case/sample files now have a 1 MiB read bound and parsed
 JSON has depth/node limits; `/api/evaluate` now permits one active bench run
-and ten runs per server process. Both remain quarantined because the limits are
-process-local and the threaded server still has no global request-thread cap.
+and ten runs per server process. The HTTP server also caps workers at eight and
+returns 503 when saturated. These controls remain quarantined because
+process-local budgets reset on restart and slow clients can occupy workers
+until the socket timeout.

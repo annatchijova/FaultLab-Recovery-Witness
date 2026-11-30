@@ -27,7 +27,7 @@ design review is not the later cross-audit.
 | RW4-03 | `REMEDIATED_QUARANTINED` | Freeze-frame traversal is iterative, capped at depth 32 and 10,000 values, and rejects cycles. The CLI validates the record before starting batch or interactive capture. | No QNX relevance. The CLI operating-system argument-size ceiling remains separate from the structured-record limits. | Cross-auditor must test exact limit and limit-plus-one, direct `_capture()` callers, malformed JSON parser depth, and any new intake path. |
 | RW4-04 | `REMEDIATED_QUARANTINED` | The independent verifier checks the `mechanic-record.v1` fields and current report fields used by text/PDF consumers. Known malformed fields fail schema validation; unknown top-level payload keys remain forward-compatible. Tests retain projected historical events with the required review payload. | This is still an unkeyed seal, not producer authentication. Other versioned payload members and future consumers may have contracts this verifier does not know. | Cross-auditor must compare every accepted fixture with every consumer, test schema-version transitions, unknown fields, and tampered/resealed cases. |
 | RW4-05 | `PARTIALLY_MITIGATED_QUARANTINED` | With OpenAI intake enabled, `/api/draft` requires the exact loopback `Origin`; provider dispatch is serialized and capped at five attempted drafts per server process. Fake-adapter tests cover missing Origin, concurrent requests, and budget exhaustion. | `Origin` is caller-controlled by a local process, not authentication. The in-memory budget resets on restart. No real provider request was made. | Before multi-user or shared-host use, add an OS-backed access boundary or authenticated token flow and a durable/operator-visible spend limit; cross-audit same-host callers and restart behavior. |
-| RW4-06 | `PARTIALLY_MITIGATED_QUARANTINED` | `/api/evaluate` now validates the confirmed record before taking a slot, permits one bench evaluation at a time, and caps ten bench evaluations per server process. Tests cover concurrent requests, budget exhaustion, and invalid input not consuming budget. | The threaded HTTP server itself has no global connection/thread cap; the evaluation counter resets on restart. | Cross-auditor must test slow/crashed child processes, restart, and other routes that spawn work. |
+| RW4-06 | `PARTIALLY_MITIGATED_QUARANTINED` | `/api/evaluate` validates the confirmed record before taking a slot, permits one bench evaluation at a time, and caps ten bench evaluations per process. The server also caps request workers at eight and returns 503 when saturated. | Slow clients can occupy workers until the 10-second socket timeout. Evaluation budgets reset on restart, and the listen backlog is a separate queue. | Cross-auditor must test slow/incomplete clients, backlog behavior, crashed child processes, restart, and other routes that spawn work. |
 | RW4-07 | `REMEDIATED_QUARANTINED` | Case and sample CLI readers now stop at 1 MiB, reject non-regular files, and parse JSON with depth 64 and 100,000-value limits. Applied to verification, text/PDF reports, sample comparison, and probe replay. | Files produced internally by study/replay workflows have different trust assumptions. Future CLI readers may bypass this common boundary. | Cross-auditor must inventory all file inputs again, test byte/depth/node limits, symlink behavior, and memory use. |
 
 ## Additional candidates for the cross-audit
@@ -38,15 +38,16 @@ mitigations are recorded above; they remain quarantined until cross-audit:
 - `tools/review_case.py` and `tools/export_report_pdf.py` previously read
   caller-selected files without a size limit. The new bounded reader has
   boundary tests, but the wider consumer inventory remains open.
-- `POST /api/evaluate` previously allowed overlapping bench children. It now
-  has a one-slot semaphore and finite process budget; the HTTP server still has
-  no global request-thread cap.
+- `POST /api/evaluate` previously allowed overlapping bench children, and the
+  server had no worker cap. It now has a one-slot semaphore, a finite process
+  budget, and an eight-worker limit; slow clients can still occupy workers
+  until timeout.
 - QNX qconn management operations, account-level oracle reads, Windows oracle
   ACLs, external reachability, and provider billing remain untested.
 
 ## Verification recorded for this disposition
 
-- Python unit suite: 98 tests passed.
+- Python unit suite: 102 tests passed.
 - Host CTest suite: 3 tests passed, including POSIX oracle mode `0600` and
   existing-file non-overwrite behavior.
 - QNX runtime suite: not run in this remediation pass. The deployed guest image
@@ -62,8 +63,54 @@ mitigations are recorded above; they remain quarantined until cross-audit:
 | RW4-03 | A 995-level JSON value previously raised `RecursionError` after the bench wrapper ran; invalid mechanic data should fail before capture. | Recursive input traversal and late validation cause the crash and wasted run. Iterative depth/node limits should reject boundary-plus-one before either capture mode starts. | Regression tests accept the configured boundary, reject limit-plus-one, and assert the bench wrapper was not called for deep input. No result establishes an OS-level argument-size bound. |
 | RW4-04 | The previous verifier marked malformed known fields valid, while `report()` raised on those fields; valid accepted records should meet consumer contracts. | Partial payload validation allows resealed malformed data to cross into the renderer. Validate known versioned fields before marking the payload readable/valid. | Resealed malformed mechanic, hypothesis, assessment, missing decision, and wrong-typed decision variants now fail schema validation; historical projected event fixtures with the review contract remain readable. Unknown fields remain allowed. |
 | RW4-05 | The previous no-Origin loopback request reached the configured adapter; the intended browser sends the exact local Origin. | Requiring exact Origin blocks the observed request shape, and a locked finite budget bounds successful provider dispatches per process. | Fake-adapter tests reject missing Origin and concurrent requests beyond the budget. A local caller can forge Origin, and restarting resets the budget; this does not refute the local-process threat. |
-| RW4-06 | The threaded server exposed `/api/evaluate`, which could start a bench child for each valid scenario request; expected local work needs bounded concurrency and volume. | Repeated requests can overlap subprocess launches. A one-slot semaphore and finite process budget should bound bench child count. | Concurrent fake evaluation returned one success and one 429; repeated valid calls hit the ten-run budget, while malformed input consumed no slot. Other HTTP handler threads and restart reset remain outside this control. |
+| RW4-06 | The threaded server exposed `/api/evaluate`, which could start a bench child for each valid scenario request; expected local work needs bounded concurrency and volume. `ThreadingHTTPServer` also had no request-worker cap. | Repeated requests can overlap subprocess launches and create unbounded workers. A one-slot evaluation semaphore, finite process budget, and bounded worker pool should bound both costs. | Concurrent fake evaluation returned one success and one 429; repeated valid calls hit the ten-run budget, while malformed input consumed no slot. Worker-slot tests confirm the eighth slot is admitted, the next request gets 503 and closes, and slots release after handler and thread-start failures. Slow/incomplete clients and backlog remain for cross-audit. |
 | RW4-07 | CLI consumers used `Path.read_bytes()` for caller-selected case/sample paths; expected import size is bounded at the same 1 MiB ceiling as the HTTP intake. | Reading whole files and recursively parsing attacker-selected JSON can exhaust memory or parser depth. A max-plus-one read and structural parser limits should reject oversized/deep input before verification. | Limit and limit-plus-one tests pass; parser accepts depth 64 and rejects 65 as `ValueError`. Node-count maximum and unusual filesystem objects remain for cross-audit. |
+
+## Red-team review before the next commit
+
+**Firstness:** `main()` now constructs `BoundedThreadingHTTPServer`. Its
+`process_request()` acquires one of eight slots before calling the thread mixin;
+when all slots are occupied, it returns HTTP 503 with a closing connection and
+does not create a worker. `process_request_thread()` releases its slot in a
+`finally` block.
+
+**Secondness:** the expected service behavior is bounded request-worker count,
+timely slot recovery, and a parseable overload response. The local Python
+runtime reports `request_queue_size=5`, `daemon_threads=True`, and
+`block_on_close=True`; `Workspace.setup()` sets a 10-second socket timeout.
+Those properties bound some failure modes but do not prevent the kernel backlog
+or eight slow clients from temporarily occupying all workers.
+
+**Thirdness:** the semaphore must be acquired before thread creation and
+released once after thread completion, including handler exceptions and thread
+startup failure. Saturated requests must close without taking a slot.
+
+**Abduction:** without a worker budget, concurrent loopback clients can cause
+the threaded server to create unbounded request threads.
+
+**Deduction:** with eight slots, the first eight requests should be admitted;
+the ninth should receive a valid 503 response without starting a worker. A slot
+should become available after a normal handler return, a handler exception, or
+a thread-start exception.
+
+**Induction:** four focused worker-cap tests exercised saturation, response
+headers/body, normal release, handler failure, and thread-start failure using
+mocked sockets and `ThreadingMixIn`. Five route-budget tests cover the separate
+OpenAI and evaluation limits. The independent reviewer inspected the live
+`ThreadingMixIn` path and confirmed that `main()` uses the bounded subclass.
+The full suite passed 102/102 Python tests; CTest passed 3/3.
+
+**Refutation attempt:** the benign explanation was that bounding bench runs
+already limited resource use. It did not account for other HTTP routes or slow
+clients, so the global worker cap remains justified. The tests do not open a
+real socket in this restricted environment; kernel-level saturation behavior
+remains to be checked in the later cross-audit.
+
+**Residual exposure:** slow or incomplete clients can occupy up to eight
+workers until the socket timeout; the kernel listen backlog is separate;
+evaluation and OpenAI budgets reset on process restart. These are mitigations,
+not full denial-of-service resistance or authentication. RW4-06 remains
+quarantined.
 
 ## Skills applied
 
@@ -73,5 +120,5 @@ mitigations are recorded above; they remain quarantined until cross-audit:
 `falsifiable-testing`, `agent-trust-boundaries`, `secret-lifecycle-discipline`,
 `offensive-reporting`, `audit-before-patch`, `surgical-patcher`,
 `known-defect-disposition`, `debt-closure-discipline`, `beyond-the-fix`,
-`secure-by-construction`, `git-discipline`, `versioned-schema-evolution`, and
-`untrusted-sample-handling`.
+`secure-by-construction`, `git-discipline`, `versioned-schema-evolution`,
+`untrusted-sample-handling`, and `concurrency-reasoning`.

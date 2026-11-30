@@ -24,6 +24,7 @@ MAX_CASE = MAX_CASE_FILE_BYTES
 MAX_OPENAI_DRAFTS = 5
 MAX_HOST_EVALUATIONS = 10
 MAX_CONCURRENT_HOST_EVALUATIONS = 1
+MAX_HTTP_WORKERS = 8
 SCENARIOS = ("power_drop", "message_loss", "recovery_incomplete",
              "nominal_exchange", "partial_capture", "divergent_trace")
 ASSETS = {
@@ -31,6 +32,47 @@ ASSETS = {
     "/style.css": ("style.css", "text/css; charset=utf-8"),
     "/app.js": ("app.js", "text/javascript; charset=utf-8"),
 }
+
+
+class BoundedThreadingHTTPServer(ThreadingHTTPServer):
+    """Reject excess connections instead of creating unbounded request threads."""
+
+    def __init__(self, server_address, request_handler):
+        self._worker_slots = BoundedSemaphore(MAX_HTTP_WORKERS)
+        super().__init__(server_address, request_handler)
+
+    def process_request(self, request, client_address):
+        if not self._worker_slots.acquire(blocking=False):
+            body = b'{"error":"Workspace is busy."}'
+            response = (
+                b"HTTP/1.1 503 Service Unavailable\r\n"
+                b"Connection: close\r\n"
+                b"Content-Type: application/json\r\n"
+                + f"Content-Length: {len(body)}\r\n\r\n".encode("ascii")
+                + body
+            )
+            try:
+                request.sendall(response)
+            except OSError:
+                pass
+            finally:
+                self.shutdown_request(request)
+            return
+        try:
+            super().process_request(request, client_address)
+        except BaseException:
+            self._worker_slots.release()
+            try:
+                self.shutdown_request(request)
+            except OSError:
+                pass
+            raise
+
+    def process_request_thread(self, request, client_address):
+        try:
+            super().process_request_thread(request, client_address)
+        finally:
+            self._worker_slots.release()
 
 
 def demo_cases(bench):
@@ -227,7 +269,7 @@ def main():
             cases = demo_cases(args.bench.resolve())
         except (OSError, subprocess.SubprocessError) as error:
             print(f"Host demos unavailable. Case import is available. {error}", file=sys.stderr)
-    with ThreadingHTTPServer(("127.0.0.1", args.port), Workspace) as server:
+    with BoundedThreadingHTTPServer(("127.0.0.1", args.port), Workspace) as server:
         server.cases = cases
         server.bench = args.bench.resolve() if cases else None
         server.intake_model = args.intake_model if args.openai_intake else None
