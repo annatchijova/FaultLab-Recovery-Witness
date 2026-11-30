@@ -7,11 +7,11 @@ from pathlib import Path
 
 sys.path.insert(0, str(Path(__file__).resolve().parents[1] / "python"))
 from recovery_witness.experiment import assess
-from verify_case import host_events, verified_document
+from verify_case import host_events, read_bounded_file, verified_document
 
 
 def replay(path):
-    case = verified_document(path.read_bytes())["payload"]
+    case = verified_document(read_bounded_file(path))["payload"]
     events = host_events(case)
     visible = 0
     requests = []

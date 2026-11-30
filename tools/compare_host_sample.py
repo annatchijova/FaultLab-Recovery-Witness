@@ -5,18 +5,18 @@ import hashlib
 import json
 from pathlib import Path
 
-from verify_case import host_events, parse_document, verified_document
+from verify_case import host_events, parse_document, read_bounded_file, verified_document
 
 TARGETS = {"CHECK_RESTART": "module_restart", "CHECK_RECOVERY": "recovery_started"}
 
 
 def compare(case_path, sample_path):
-    envelope = verified_document(case_path.read_bytes())
+    envelope = verified_document(read_bounded_file(case_path))
     case = envelope["payload"]
     acquisition = case["acquisition"]
     if acquisition["schema_version"] != "host-acquisition.v2" or acquisition["protocol"] != "query/NEXT/END":
         raise ValueError("Expected a host query capture")
-    sample_bytes = sample_path.read_bytes()
+    sample_bytes = read_bounded_file(sample_path)
     sample = parse_document(sample_bytes)
     version = sample["schema_version"]
     if version not in ("host-recorder-sample.v1", "host-recorder-sample.v2") or sample["clock_domain"] != "simulated":

@@ -7,6 +7,7 @@ import unittest
 
 from recovery_witness.harness import build_case_file
 from recovery_witness.investigator import InvestigationInput, investigate
+from recovery_witness.mechanic_record import MechanicRecord
 
 sys.path.insert(0, str(Path(__file__).resolve().parents[1] / "tools"))
 from review_case import report
@@ -37,7 +38,18 @@ class CaseConsumerTests(unittest.TestCase):
     def test_historical_projected_events_retain_seal_without_chain(self):
         payload = {"schema_version": "case-file.v1", "case_id": "historic", "observations": [
             {"source": "bench", "event_type": "diagnostic_request", "sequence": 1}
-        ]}
+        ], "hypotheses": [
+            {"mechanism": "first", "prediction": "one"},
+            {"mechanism": "second", "prediction": "two"},
+        ], "bench_assessment": {
+            "schema_version": "host-signature-assessment.v1",
+            "scope": "Ordered public events from one simulated host fixture",
+            "requested_experiment": "Capture an ordered diagnostic exchange.",
+            "reason": "The reference signatures differ.", "steps": [],
+            "matched_hypothesis": None, "candidate_prefixes": [],
+            "next_bench_probe": None,
+        }, "next_observation": "Collect another event.", "decision": "ABSTAIN",
+            "decision_scope": "A lab plan does not establish vehicle truth."}
         result = verify_document(build_case_file(payload))
         self.assertTrue(result["readable"])
         self.assertTrue(result["case_seal_ok"])
@@ -58,3 +70,36 @@ class CaseConsumerTests(unittest.TestCase):
                           dict(event, run_id="ré"), dict(event, run_id="r" * 129)):
             with self.subTest(event=bad_event), self.assertRaisesRegex(ValueError, "Invalid host event"):
                 host_events({"case_id": "case", "observations": [bad_event]})
+
+    def test_verifier_rejects_malformed_known_mechanic_record_before_rendering(self):
+        payload = investigate(InvestigationInput(
+            "case", ("Intermittent timeout",), (),
+            mechanic_record=MechanicRecord(dtcs=("U0100",)),
+        ))
+        payload["mechanic_record"] = {"schema_version": "mechanic-record.v1"}
+        document = build_case_file(payload)
+
+        result = verify_document(document)
+
+        self.assertTrue(result["case_seal_ok"])
+        self.assertFalse(result["case_schema_ok"])
+        self.assertFalse(result["valid"])
+        with self.assertRaises(ValueError):
+            report(json.dumps(document).encode())
+
+    def test_verifier_rejects_malformed_current_consumer_fields(self):
+        for field, value in (("hypotheses", [{"mechanism": "missing prediction"}]),
+                             ("bench_assessment", "not an object"),
+                             ("decision", None)):
+            payload = investigate(InvestigationInput("case", ("Timeout",), ()))
+            payload[field] = value
+            result = verify_document(build_case_file(payload))
+            with self.subTest(field=field):
+                self.assertFalse(result["case_schema_ok"])
+                self.assertFalse(result["valid"])
+
+        payload = investigate(InvestigationInput("case", ("Timeout",), ()))
+        del payload["decision"]
+        result = verify_document(build_case_file(payload))
+        self.assertFalse(result["case_schema_ok"])
+        self.assertFalse(result["readable"])

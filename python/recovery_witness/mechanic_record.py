@@ -21,6 +21,8 @@ SCHEMA_VERSION = "mechanic-record.v1"
 
 _MAX_TEXT_LENGTH = 2_000
 _MAX_LIST_LENGTH = 50
+MAX_FREEZE_FRAME_DEPTH = 32
+MAX_FREEZE_FRAME_NODES = 10_000
 _DTC_PATTERN = re.compile(r"^[PBCU][0-9A-F]{4}$")
 _MEASUREMENT_KEYS = {"name", "value", "unit"}
 _MEASUREMENT_REQUIRED_KEYS = {"name", "value"}
@@ -61,7 +63,7 @@ def _require_text_tuple(value: Any, field_name: str) -> tuple[str, ...]:
 
 
 def _reject_float(value: Any, field_name: str) -> None:
-    """Recursively reject float values and non-string mapping keys.
+    """Reject floats, excessive nesting and non-string mapping keys iteratively.
 
     Both are rejected again, generically, by sealing.seal() at seal time.
     Checking here too gives a specific error at the mechanic-record
@@ -69,16 +71,43 @@ def _reject_float(value: Any, field_name: str) -> None:
     sealed.
     """
 
-    if isinstance(value, float):
-        raise ValueError(f"{field_name} must not contain a float value")
-    if isinstance(value, Mapping):
-        for key, child in value.items():
-            if not isinstance(key, str):
-                raise ValueError(f"{field_name} keys must be strings, got {key!r}")
-            _reject_float(child, f"{field_name}.{key}")
-    elif isinstance(value, (list, tuple)):
-        for index, child in enumerate(value):
-            _reject_float(child, f"{field_name}[{index}]")
+    pending = [("visit", value, field_name, 1)]
+    active_containers = set()
+    node_count = 0
+    while pending:
+        operation, current, path, depth = pending.pop()
+        if operation == "leave":
+            active_containers.remove(id(current))
+            continue
+        node_count += 1
+        if node_count > MAX_FREEZE_FRAME_NODES:
+            raise ValueError(
+                f"{field_name} exceeds the maximum size of {MAX_FREEZE_FRAME_NODES} values"
+            )
+        if isinstance(current, float):
+            raise ValueError(f"{path} must not contain a float value")
+        if not isinstance(current, (Mapping, list, tuple)):
+            continue
+        if depth > MAX_FREEZE_FRAME_DEPTH:
+            raise ValueError(
+                f"{field_name} exceeds the maximum depth of {MAX_FREEZE_FRAME_DEPTH}"
+            )
+        identity = id(current)
+        if identity in active_containers:
+            raise ValueError(f"{field_name} must not contain a cyclic value")
+        active_containers.add(identity)
+        pending.append(("leave", current, path, depth))
+        if isinstance(current, Mapping):
+            children = []
+            for key, child in current.items():
+                if not isinstance(key, str):
+                    raise ValueError(f"{field_name} keys must be strings, got {key!r}")
+                children.append((child, f"{path}.{key}"))
+        else:
+            children = [(child, f"{path}[{index}]")
+                        for index, child in enumerate(current)]
+        pending.extend(("visit", child, child_path, depth + 1)
+                       for child, child_path in reversed(children))
 
 
 def _validate_dtcs(dtcs: Any) -> list[str]:

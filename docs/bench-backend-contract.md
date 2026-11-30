@@ -34,8 +34,12 @@ Each public record has exactly these fields:
 
 The batch output is the same ordered event sequence without request handshakes.
 The private oracle is written to the supplied path and remains unavailable to
-the investigator. Event names and their interpretation must be documented per
-backend. A QNX event must not inherit host-fixture meaning by name alone.
+the investigator. On POSIX targets, the bench creates a new oracle exclusively
+with owner read/write permissions (`0600`); it does not overwrite an existing
+path. The caller must still keep the parent directory private. The Windows
+implementation's inherited ACL behavior is not covered by this mode guarantee.
+Event names and their interpretation must be documented per backend. A QNX
+event must not inherit host-fixture meaning by name alone.
 
 Run the backend conformance check against any candidate executable:
 

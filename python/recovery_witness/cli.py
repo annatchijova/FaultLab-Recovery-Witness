@@ -16,7 +16,7 @@ from .harness import (
 )
 from .live import acquire
 from .investigator import InvestigationInput, investigate, validate_request
-from .mechanic_record import MechanicRecord
+from .mechanic_record import MechanicRecord, validate_mechanic_record
 from .narrator import narrate, null_narrator
 from .narrator_openai import DEFAULT_API_KEY_ENV, DEFAULT_MODEL, make_openai_narrator
 
@@ -89,7 +89,7 @@ def _build_mechanic_record(args) -> MechanicRecord | None:
     try:
         freeze_frame = json.loads(args.freeze_frame) if args.freeze_frame is not None else None
         measurements = tuple(json.loads(item) for item in args.measurements)
-    except json.JSONDecodeError as error:
+    except (json.JSONDecodeError, RecursionError) as error:
         raise ValueError(f"Invalid JSON in --freeze-frame or --measurement: {error}") from error
     return MechanicRecord(
         dtcs=tuple(args.dtcs),
@@ -101,6 +101,9 @@ def _build_mechanic_record(args) -> MechanicRecord | None:
 
 
 def _capture(args, run_id, pending_oracle):
+    mechanic_record = _build_mechanic_record(args)
+    if mechanic_record is not None:
+        validate_mechanic_record(mechanic_record)
     acquisition = None
     if args.interactive or args.query:
         public_events, acquisition = asyncio.run(acquire(
@@ -114,7 +117,7 @@ def _capture(args, run_id, pending_oracle):
             case_id=args.case_id,
             mechanic_observations=tuple(args.mechanic_observation),
             bench_observations=public_events,
-            mechanic_record=_build_mechanic_record(args),
+            mechanic_record=mechanic_record,
         )
     )
     if acquisition is not None:

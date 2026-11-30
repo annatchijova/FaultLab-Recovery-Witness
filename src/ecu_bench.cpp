@@ -5,6 +5,12 @@
 #include <string>
 #include <vector>
 #include <cctype>
+#ifndef _WIN32
+#include <cerrno>
+#include <fcntl.h>
+#include <sys/stat.h>
+#include <unistd.h>
+#endif
 
 namespace {
 
@@ -85,6 +91,7 @@ Scenario scenario_for(const std::string& fault) {
 }
 
 void write_oracle(const std::filesystem::path& path, const Scenario& scenario) {
+#ifdef _WIN32
     std::ofstream output(path);
     if (!output) {
         throw std::runtime_error("cannot open oracle file: " + path.string());
@@ -96,6 +103,41 @@ void write_oracle(const std::filesystem::path& path, const Scenario& scenario) {
     if (!output) {
         throw std::runtime_error("cannot persist oracle file: " + path.string());
     }
+#else
+    int descriptor = ::open(path.c_str(), O_WRONLY | O_CREAT | O_EXCL,
+                            S_IRUSR | S_IWUSR);
+    if (descriptor < 0) {
+        throw std::runtime_error("cannot create oracle file: " + path.string());
+    }
+    if (::fchmod(descriptor, S_IRUSR | S_IWUSR) != 0) {
+        ::close(descriptor);
+        ::unlink(path.c_str());
+        throw std::runtime_error("cannot restrict oracle file permissions: " + path.string());
+    }
+    const std::string contents = "{\"schema_version\":\"oracle.v1\",\"fault\":\"" +
+        scenario.fault + "\",\"outcome\":\"" + scenario.outcome + "\"}\n";
+    std::size_t written = 0;
+    try {
+        while (written < contents.size()) {
+            const ssize_t count = ::write(descriptor, contents.data() + written,
+                                          contents.size() - written);
+            if (count < 0 && errno == EINTR) continue;
+            if (count <= 0) {
+                throw std::runtime_error("cannot persist oracle file: " + path.string());
+            }
+            written += static_cast<std::size_t>(count);
+        }
+        const int close_status = ::close(descriptor);
+        descriptor = -1;
+        if (close_status != 0) {
+            throw std::runtime_error("cannot close oracle file: " + path.string());
+        }
+    } catch (...) {
+        if (descriptor >= 0) ::close(descriptor);
+        ::unlink(path.c_str());
+        throw;
+    }
+#endif
 }
 
 void await_request(const Event* pending = nullptr) {

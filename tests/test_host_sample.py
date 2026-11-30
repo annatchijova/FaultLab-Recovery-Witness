@@ -6,6 +6,7 @@ import unittest
 from pathlib import Path
 
 from recovery_witness.harness import build_case_file
+from recovery_witness.investigator import InvestigationInput, investigate
 from recovery_witness.sealing import chain_events
 
 TOOL = Path(__file__).resolve().parents[1] / "tools" / "compare_host_sample.py"
@@ -21,8 +22,9 @@ class HostSampleTests(unittest.TestCase):
                                     observed=True, sequence=i, event_type=name)
                                for i, name in enumerate(("diagnostic_request", "response_timeout", "module_restart"), 1)])
         query = dict(command="CHECK_RESTART", event_type="module_restart", sequence=3, observed=True)
-        payload = dict(schema_version="case-file.v1", case_id="c", observations=events,
-                       acquisition=dict(schema_version="host-acquisition.v2", protocol="query/NEXT/END", checks=[query]))
+        payload = investigate(InvestigationInput("c", ("Intermittent timeout",), tuple(events)))
+        payload["acquisition"] = dict(schema_version="host-acquisition.v2",
+                                      protocol="query/NEXT/END", checks=[query])
         self.case.write_text(json.dumps(build_case_file(payload)))
         self.fields = dict(schema_version="host-recorder-sample.v1", case_id="c", run_id="r", sequence=3,
                            clock_domain="simulated", event_type="module_restart", recorder="test", observed=True)

@@ -88,8 +88,51 @@ class MechanicRecordTests(unittest.TestCase):
         with self.assertRaises(ValueError):
             validate_mechanic_record(MechanicRecord(dtcs=too_many))
 
+    def test_freeze_frame_depth_limit_accepts_limit_and_rejects_limit_plus_one(self):
+        from recovery_witness.mechanic_record import (
+            MAX_FREEZE_FRAME_DEPTH,
+            MAX_FREEZE_FRAME_NODES,
+        )
+
+        def nested(depth):
+            value = "ok"
+            for _ in range(depth - 1):
+                value = {"nested": value}
+            return {"nested": value}
+
+        validate_mechanic_record(MechanicRecord(
+            freeze_frame=nested(MAX_FREEZE_FRAME_DEPTH)
+        ))
+        with self.assertRaisesRegex(ValueError, "maximum depth"):
+            validate_mechanic_record(MechanicRecord(
+                freeze_frame=nested(MAX_FREEZE_FRAME_DEPTH + 1)
+            ))
+        validate_mechanic_record(MechanicRecord(
+            freeze_frame={"samples": [None] * (MAX_FREEZE_FRAME_NODES - 2)}
+        ))
+        with self.assertRaisesRegex(ValueError, "maximum size"):
+            validate_mechanic_record(MechanicRecord(
+                freeze_frame={"samples": [None] * (MAX_FREEZE_FRAME_NODES - 1)}
+            ))
+
 
 class CliMechanicRecordTests(unittest.TestCase):
+    def test_invalid_deep_freeze_frame_is_rejected_before_bench_launch(self):
+        nested = "0"
+        for _ in range(995):
+            nested = "[" + nested + "]"
+        parser = cli._parser()
+        args = parser.parse_args([
+            "--bench", "unused", "--fault", "message_loss", "--case-id", "a",
+            "--mechanic-observation", "Intermittent timeout",
+            "--oracle-file", "oracle.json", "--output", "case.json",
+            "--freeze-frame", '{"nested":' + nested + "}",
+        ])
+        with patch.object(cli, "run_bench") as run_bench:
+            with self.assertRaisesRegex(ValueError, "maximum depth"):
+                cli._capture(args, "run", Path("oracle.json"))
+        run_bench.assert_not_called()
+
     def test_cli_flags_build_a_mechanic_record_in_the_sealed_case_file(self):
         with tempfile.TemporaryDirectory() as directory:
             root = Path(directory)

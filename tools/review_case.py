@@ -4,7 +4,7 @@ import argparse
 import json
 from pathlib import Path
 
-from verify_case import verified_document
+from verify_case import read_bounded_file, verified_document
 
 
 def quoted(value):
@@ -60,6 +60,6 @@ if __name__ == "__main__":
     parser.add_argument("case", type=Path)
     args = parser.parse_args()
     try:
-        print(report(args.case.read_bytes()))
+        print(report(read_bounded_file(args.case)))
     except (ValueError, OSError, TypeError, KeyError, AttributeError) as error:
         parser.exit(1, f"Cannot render case: {ascii(str(error))}\n")

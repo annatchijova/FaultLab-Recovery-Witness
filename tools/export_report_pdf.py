@@ -13,6 +13,7 @@ from pathlib import Path
 
 sys.path.insert(0, str(Path(__file__).resolve().parent))
 from review_case import report  # noqa: E402
+from verify_case import read_bounded_file  # noqa: E402
 
 PAGE_WIDTH = 612
 PAGE_HEIGHT = 792
@@ -116,7 +117,7 @@ def main(argv: list[str]) -> int:
     parser.add_argument("output", type=Path)
     args = parser.parse_args(argv[1:])
     try:
-        text = report(args.case.read_bytes())
+        text = report(read_bounded_file(args.case))
         pdf = build_pdf(text)
     except (ValueError, OSError, TypeError, KeyError, AttributeError) as error:
         parser.exit(1, f"Cannot render case: {ascii(str(error))}\n")

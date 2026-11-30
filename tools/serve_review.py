@@ -6,20 +6,24 @@ import os
 import subprocess
 import sys
 import tempfile
+from threading import BoundedSemaphore, Lock
 from http.server import BaseHTTPRequestHandler, ThreadingHTTPServer
 from pathlib import Path
 
 from export_report_pdf import build_pdf
 from review_case import report
-from verify_case import parse_document, verify_document
+from verify_case import MAX_CASE_FILE_BYTES, parse_document, verify_document
 
 ROOT = Path(__file__).resolve().parents[1]
 sys.path.insert(0, str(ROOT / "python"))
 
-from mechanic_intake import answers, evaluate, openai_draft
+from mechanic_intake import answers, confirmed_record, evaluate, openai_draft
 from recovery_witness.narrator_openai import DEFAULT_MODEL
 
-MAX_CASE = 1024 * 1024
+MAX_CASE = MAX_CASE_FILE_BYTES
+MAX_OPENAI_DRAFTS = 5
+MAX_HOST_EVALUATIONS = 10
+MAX_CONCURRENT_HOST_EVALUATIONS = 1
 SCENARIOS = ("power_drop", "message_loss", "recovery_incomplete",
              "nominal_exchange", "partial_capture", "divergent_trace")
 ASSETS = {
@@ -117,6 +121,10 @@ class Workspace(BaseHTTPRequestHandler):
         if origin is not None and origin != f"http://127.0.0.1:{self.server.server_port}":
             self.json(403, {"error": "Open cases from the local workspace."})
             return
+        if (self.path == "/api/draft" and self.server.intake_model is not None
+                and origin is None):
+            self.json(403, {"error": "Open the workspace before requesting an OpenAI draft."})
+            return
         if self.path not in ("/api/review", "/api/pdf", "/api/draft", "/api/evaluate"):
             self.json(404, {"error": "Workspace route not found."})
             return
@@ -169,7 +177,13 @@ class Workspace(BaseHTTPRequestHandler):
         if mode == "local":
             draft = original
         elif mode == "openai" and self.server.intake_model is not None:
-            draft = openai_draft(original, self.server.intake_model)
+            with self.server.openai_call_lock:
+                with self.server.openai_draft_lock:
+                    if self.server.openai_draft_count >= self.server.openai_draft_limit:
+                        self.json(429, {"error": "The OpenAI draft limit for this server has been reached."})
+                        return
+                    self.server.openai_draft_count += 1
+                draft = openai_draft(original, self.server.intake_model)
         else:
             raise ValueError("This synthesis mode is unavailable.")
         self.json(200, {"draft": draft, "mode": mode})
@@ -180,7 +194,22 @@ class Workspace(BaseHTTPRequestHandler):
         scenario = data["scenario"]
         if not isinstance(scenario, str) or (scenario and scenario not in self.server.cases):
             raise ValueError("Select an available host scenario.")
-        result = evaluate(data["confirmed"], scenario, self.server.bench)
+        confirmed_record(data["confirmed"])
+        if scenario:
+            if not self.server.evaluation_slots.acquire(blocking=False):
+                self.json(429, {"error": "A host evaluation is already running."})
+                return
+            try:
+                with self.server.evaluation_budget_lock:
+                    if self.server.evaluation_count >= self.server.evaluation_limit:
+                        self.json(429, {"error": "The host evaluation limit for this server has been reached."})
+                        return
+                    self.server.evaluation_count += 1
+                result = evaluate(data["confirmed"], scenario, self.server.bench)
+            finally:
+                self.server.evaluation_slots.release()
+        else:
+            result = evaluate(data["confirmed"], scenario, self.server.bench)
         self.respond(200, result, "application/json")
 
 
@@ -202,6 +231,14 @@ def main():
         server.cases = cases
         server.bench = args.bench.resolve() if cases else None
         server.intake_model = args.intake_model if args.openai_intake else None
+        server.openai_call_lock = Lock()
+        server.openai_draft_lock = Lock()
+        server.openai_draft_count = 0
+        server.openai_draft_limit = MAX_OPENAI_DRAFTS
+        server.evaluation_slots = BoundedSemaphore(MAX_CONCURRENT_HOST_EVALUATIONS)
+        server.evaluation_budget_lock = Lock()
+        server.evaluation_count = 0
+        server.evaluation_limit = MAX_HOST_EVALUATIONS
         print(f"Recovery Witness at http://127.0.0.1:{server.server_port}", flush=True)
         try:
             server.serve_forever()

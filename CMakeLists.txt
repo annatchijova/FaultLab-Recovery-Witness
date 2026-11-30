@@ -18,3 +18,10 @@ enable_testing()
 add_test(NAME ecu_bench_help COMMAND ecu_bench --help)
 add_test(NAME ecu_bench_identifiers COMMAND ${CMAKE_COMMAND}
     -DBENCH=$<TARGET_FILE:ecu_bench> -P ${CMAKE_CURRENT_SOURCE_DIR}/tests/identifiers.cmake)
+if(UNIX)
+    find_package(Python3 COMPONENTS Interpreter)
+    if(Python3_Interpreter_FOUND)
+        add_test(NAME ecu_bench_oracle_permissions COMMAND ${Python3_EXECUTABLE}
+            ${CMAKE_CURRENT_SOURCE_DIR}/tests/oracle_permissions.py $<TARGET_FILE:ecu_bench>)
+    endif()
+endif()
