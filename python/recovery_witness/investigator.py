@@ -8,6 +8,7 @@ it must not receive hidden bench-oracle fields or emit a vehicle diagnosis.
 from dataclasses import dataclass
 from typing import Any, Mapping
 
+from .catalogue import hypotheses as hypothesis_catalogue
 from .experiment import assess
 from .harness import validate_public_event
 from .mechanic_record import MechanicRecord, validate_mechanic_record
@@ -103,28 +104,7 @@ def _validate_case(case: InvestigationInput) -> None:
 
 
 def _hypotheses() -> list[dict[str, str]]:
-    return [
-        {
-            "id": "H0",
-            "mechanism": "nominal_diagnostic_exchange",
-            "prediction": "A diagnostic response should be followed by a ready-state event.",
-        },
-        {
-            "id": "H1",
-            "mechanism": "module_power_drop",
-            "prediction": "A power interruption should be followed by module initialization evidence.",
-        },
-        {
-            "id": "H2",
-            "mechanism": "transport_message_loss",
-            "prediction": "Message loss should produce timeouts without module initialization evidence.",
-        },
-        {
-            "id": "H3",
-            "mechanism": "incomplete_module_recovery",
-            "prediction": "An interrupted persistent transition may leave recovery evidence without a healthy ready state.",
-        },
-    ]
+    return hypothesis_catalogue()
 
 
 def investigate(case: InvestigationInput) -> dict[str, Any]:

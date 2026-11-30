@@ -286,8 +286,11 @@ The final demonstration format remains open. Candidate formats include:
    and transport hypotheses, and the bench predicts different next measurements.
 2. **Recovery contrast:** a module restart and an interrupted persistence
    transition produce distinguishable bench evidence.
-3. **Human-in-the-loop investigation:** the agent proposes a measurement, the
-   human supplies its result, and the next hypothesis set changes.
+3. **Human-in-the-loop investigation:** the workspace now accepts a bounded,
+   structured mechanic-reported clue and updates compatibility with the fixed
+   reference catalogue while preserving `ABSTAIN`; free-text interpretation,
+   combined mechanisms, and vehicle diagnosis remain outside this slice. See
+   [`investigation-rounds.md`](investigation-rounds.md).
 4. **ML decision point:** an optional signal is compared with explicit rules and
    the project visibly keeps or rejects it based on evidence.
 5. **Discovery replay:** a withheld bench defect is found and replayed with an

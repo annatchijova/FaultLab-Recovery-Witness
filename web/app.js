@@ -23,6 +23,8 @@ let currentFile = null;
 let busy = false;
 let originalAnswers = null;
 let aiAvailable = false;
+let followupDefinitions = [];
+let followupRoundLimit = 8;
 
 function element(tag, text, className) {
   const node = document.createElement(tag);
@@ -42,7 +44,8 @@ function status(message, error = false) {
 
 function setBusy(value) {
   busy = value;
-  for (const id of ["file", "scenario", "demo"]) byId(id).disabled = value;
+  for (const id of ["file", "scenario", "demo", "followup-clue"]) byId(id).disabled = value;
+  byId("followup-submit").disabled = value || !byId("followup-clue").value;
   byId("intake-fields").disabled = value;
   for (const button of byId("judge-prompts").querySelectorAll("button")) button.disabled = value;
   byId("pdf").disabled = value || !currentFile;
@@ -155,12 +158,19 @@ function render({payload, sha256, verification}, source) {
   setText("scope", payload.decision_scope);
   setText("next", payload.next_observation);
   setText("assessment", assessment?.scope || "Predictions recorded in the case");
+  const compatible = new Set(payload.model_compatible_hypotheses || payload.hypotheses.map(item => item.id));
   byId("hypotheses").replaceChildren(...payload.hypotheses.map(item => {
     const matched = match && item.id === match;
-    const card = element("li", undefined, matched ? "matched" : "");
+    const retained = compatible.has(item.id);
+    const card = element("li", undefined, matched ? "matched" : retained ? "compatible" : "not-compatible");
     const labels = element("div", undefined, "hypothesis-label");
     if (item.id) labels.append(element("span", item.id, "hypothesis-id"));
-    if (matched) labels.append(element("span", "Recorded host match", "match-label"));
+    if (matched) labels.append(element("span", "Matched simulated trace", "match-label"));
+    if (Array.isArray(payload.model_compatible_hypotheses)) {
+      labels.append(element("span", retained ? "Compatible with clue in this catalogue" :
+        "Not compatible with clue in this catalogue",
+                            "match-label"));
+    }
     card.append(labels, element("h4", readableName(item.mechanism)), element("p", item.prediction));
     return card;
   }));
@@ -176,6 +186,20 @@ function render({payload, sha256, verification}, source) {
   }));
   byId("no-events").hidden = events.length > 0;
   renderRecord(payload.mechanic_record, payload.observations.filter(item => item.source === "mechanic"));
+  const followups = payload.reported_followups || [];
+  const history = byId("followup-history");
+  history.replaceChildren(...followups.map(item =>
+    element("li", `Round ${item.round_number}: ${item.reported_text}`)));
+  const canFollowUp = verification.readable && verification.case_seal_ok &&
+    followups.length < followupRoundLimit;
+  byId("followup").hidden = !canFollowUp && followups.length === 0;
+  byId("followup-submit").hidden = !canFollowUp;
+  byId("followup-clue").value = "";
+  byId("followup-submit").disabled = true;
+  setText("followup-status", followups.length >= followupRoundLimit
+    ? "The follow-up round limit has been reached."
+    : followups.length ? "Previous mechanic-reported follow-ups are preserved below."
+      : "The compatibility update is limited to the fixed reference catalogue.");
   byId("empty").hidden = true;
   byId("case").hidden = false;
   byId("case-id").focus();
@@ -242,6 +266,34 @@ function saveFile(blob, name) {
 
 byId("download-case").addEventListener("click", () => {
   if (currentFile) saveFile(currentFile, "sealed-case.json");
+});
+
+byId("followup-clue").addEventListener("change", () => {
+  byId("followup-submit").disabled = !byId("followup-clue").value || busy;
+});
+
+byId("followup-submit").addEventListener("click", async () => {
+  if (busy || !currentFile || !byId("followup-clue").value) return;
+  setBusy(true);
+  setText("followup-status", "Sealing the mechanic-reported follow-up…");
+  try {
+    const parent = JSON.parse(await currentFile.text());
+    const response = await request("/api/followup", JSON.stringify({
+      parent, clue_code: byId("followup-clue").value,
+    }));
+    const file = await response.blob();
+    const view = await (await request("/api/review", file)).json();
+    render(view, "MECHANIC FOLLOW-UP · REPORTED OBSERVATION");
+    currentFile = file;
+    status(view.verification.valid ? "Follow-up sealed and case updated." :
+      "Follow-up sealed with evidence limitations.");
+  } catch (error) {
+    setText("followup-status", error.name === "TimeoutError"
+      ? "The follow-up timed out. The previous case remains open."
+      : error.message);
+  } finally {
+    setBusy(false);
+  }
 });
 
 function intakeStatus(message, error = false) {
@@ -364,9 +416,21 @@ function showJudgeQuestions(demos) {
 
 async function discoverDemos() {
   try {
-    const {openai, scenarios: demos} = await (await request("/api/intake-options")).json();
+    const {openai, scenarios: demos, followups, followup_round_limit: roundLimit} =
+      await (await request("/api/intake-options")).json();
     showJudgeQuestions(demos);
     aiAvailable = openai;
+    followupDefinitions = followups;
+    followupRoundLimit = roundLimit;
+    const emptyFollowup = element("option", "Choose a clue");
+    emptyFollowup.value = "";
+    byId("followup-clue").replaceChildren(
+      emptyFollowup,
+      ...followupDefinitions.map(item => {
+        const option = element("option", item.label);
+        option.value = item.code;
+        return option;
+      }));
     byId("intake-ai").hidden = !openai || originalAnswers !== null;
     if (!demos.length) return;
     for (const name of demos) {

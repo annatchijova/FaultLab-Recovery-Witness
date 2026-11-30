@@ -199,8 +199,9 @@ def build_case_file(payload: Mapping[str, Any]) -> dict[str, Any]:
 
     if not isinstance(payload, dict):
         payload = dict(payload)
-    if payload.get("schema_version") != "case-file.v1":
-        raise ValueError("case payload must use schema_version=case-file.v1")
+    payload_version = payload.get("schema_version")
+    if not isinstance(payload_version, str) or payload_version not in {"case-file.v1", "case-file.v2"}:
+        raise ValueError("case payload must use a supported case-file schema")
     if _contains_hidden_key(payload):
         raise ValueError("case payload contains hidden oracle data")
     return {

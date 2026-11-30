@@ -147,6 +147,18 @@
           <div class="panel-head"><h3>Competing hypotheses</h3><p id="assessment"></p></div>
           <ul id="hypotheses" class="hypotheses"></ul>
         </section>
+        <section class="panel wide" id="followup" hidden>
+          <div class="panel-head">
+            <h3>Record a mechanic follow-up</h3>
+            <p>Choose a structured clue explicitly present in the vehicle record. If it is absent or unclear, choose “No discriminating record.” Missing evidence does not rule out a mechanism.</p>
+          </div>
+          <label for="followup-clue">What did the record show?</label>
+          <select id="followup-clue"><option value="">Choose a clue</option></select>
+          <p class="status">This changes compatibility with the fixed reference catalogue only. It does not diagnose the vehicle.</p>
+          <button id="followup-submit" type="button" disabled>Record follow-up and update candidates</button>
+          <p id="followup-status" class="status" role="status"></p>
+          <ol id="followup-history"></ol>
+        </section>
         <section class="panel" id="mechanic">
           <div class="panel-head"><h3>Mechanic-reported evidence</h3></div>
           <ul id="observations"></ul>

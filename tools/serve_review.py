@@ -19,12 +19,15 @@ sys.path.insert(0, str(ROOT / "python"))
 
 from mechanic_intake import answers, confirmed_record, evaluate, openai_draft
 from recovery_witness.narrator_openai import DEFAULT_MODEL
+from recovery_witness.followup import CLUES, MAX_FOLLOWUP_ROUNDS, apply_followup
+from recovery_witness.harness import build_case_file
 
 MAX_CASE = MAX_CASE_FILE_BYTES
 MAX_OPENAI_DRAFTS = 5
 MAX_HOST_EVALUATIONS = 10
 MAX_CONCURRENT_HOST_EVALUATIONS = 1
 MAX_HTTP_WORKERS = 8
+MAX_FOLLOWUP_BODY_BYTES = MAX_CASE_FILE_BYTES + 4_096
 SCENARIOS = ("power_drop", "message_loss", "recovery_incomplete",
              "nominal_exchange", "partial_capture", "divergent_trace")
 ASSETS = {
@@ -148,7 +151,10 @@ class Workspace(BaseHTTPRequestHandler):
             self.respond(204, b"", "image/x-icon")
         elif self.path == "/api/intake-options":
             self.json(200, {"openai": self.server.intake_model is not None,
-                            "scenarios": list(self.server.cases)})
+                            "scenarios": list(self.server.cases),
+                            "followups": [{"code": code, "label": definition["label"]}
+                                          for code, definition in CLUES.items()],
+                            "followup_round_limit": MAX_FOLLOWUP_ROUNDS})
         elif self.path == "/api/demos":
             self.json(200, list(self.server.cases))
         elif self.path.startswith("/api/demo/") and self.path[10:] in self.server.cases:
@@ -167,7 +173,8 @@ class Workspace(BaseHTTPRequestHandler):
                 and origin is None):
             self.json(403, {"error": "Open the workspace before requesting an OpenAI draft."})
             return
-        if self.path not in ("/api/review", "/api/pdf", "/api/draft", "/api/evaluate"):
+        if self.path not in ("/api/review", "/api/pdf", "/api/draft", "/api/evaluate",
+                             "/api/followup"):
             self.json(404, {"error": "Workspace route not found."})
             return
         if self.headers.get_content_type() != "application/json":
@@ -179,7 +186,8 @@ class Workspace(BaseHTTPRequestHandler):
             self.json(400, {"error": "Invalid case length."})
             return
         length = int(raw_length)
-        if length > MAX_CASE:
+        max_length = MAX_FOLLOWUP_BODY_BYTES if self.path == "/api/followup" else MAX_CASE
+        if length > max_length:
             self.json(413, {"error": "Select a case file of 1 MiB or smaller."})
             return
         try:
@@ -195,6 +203,8 @@ class Workspace(BaseHTTPRequestHandler):
                 return self.handle_draft(parse_document(data))
             if self.path == "/api/evaluate":
                 return self.handle_evaluation(parse_document(data))
+            if self.path == "/api/followup":
+                return self.handle_followup(parse_document(data))
             if self.path == "/api/review":
                 result = review(data)
             else:
@@ -252,6 +262,23 @@ class Workspace(BaseHTTPRequestHandler):
                 self.server.evaluation_slots.release()
         else:
             result = evaluate(data["confirmed"], scenario, self.server.bench)
+        self.respond(200, result, "application/json")
+
+    def handle_followup(self, data):
+        if not isinstance(data, dict) or set(data) != {"parent", "clue_code"}:
+            raise ValueError("Select a case and one structured follow-up observation.")
+        parent = data["parent"]
+        if not isinstance(parent, dict):
+            raise ValueError("The parent case must be an object.")
+        verification = verify_document(parent)
+        if not verification["readable"] or not verification["case_seal_ok"]:
+            raise ValueError("The parent case is not readable or its seal is invalid.")
+        payload = apply_followup(parent, data["clue_code"])
+        case_file = build_case_file(payload)
+        result = json.dumps(case_file, ensure_ascii=True, sort_keys=True, indent=2).encode("utf-8")
+        if len(result) > MAX_CASE_FILE_BYTES:
+            self.json(413, {"error": "The updated case would exceed the 1 MiB case limit."})
+            return
         self.respond(200, result, "application/json")
 
 

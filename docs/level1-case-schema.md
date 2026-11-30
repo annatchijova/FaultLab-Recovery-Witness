@@ -70,9 +70,10 @@ producing exactly the case file it produced before this schema existed.
 ## What this does not change
 
 - `experiment.assess()` still only sees `bench_observations`. The mechanic
-  record does not feed the deterministic hypothesis elimination — it is
-  context for the human reviewer and, later, the narrator, not an input to
-  the sealed decision.
+  record and free-text observations do not feed host-signature assessment.
+  Structured follow-up clues use a separate, bounded catalogue-compatibility
+  update, described in [`investigation-rounds.md`](investigation-rounds.md);
+  they do not change the vehicle decision.
 - The narrator reads the optional `mechanic_record` only after the case is
   sealed. It receives the JSON record as explicitly labeled, untrusted,
   mechanic-reported context; it cannot alter the sealed decision. If the

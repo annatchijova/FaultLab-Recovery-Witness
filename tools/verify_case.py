@@ -19,6 +19,30 @@ EVENT_FIELDS = {"case_id", "run_id", "sequence", "source", "schema_version",
                 "event_type", "clock_domain", "observed"}
 CHAIN_FIELDS = {"prev_hash", "event_hash"}
 _DTC_PATTERN = re.compile(r"^[PBCU][0-9A-F]{4}$")
+_FOLLOWUP_DIGEST = re.compile(r"^[0-9a-f]{64}$")
+_HYPOTHESIS_IDS = ("H0", "H1", "H2", "H3")
+_HYPOTHESES = [
+    {"id": "H0", "mechanism": "nominal_diagnostic_exchange",
+     "prediction": "A diagnostic response should be followed by a ready-state event."},
+    {"id": "H1", "mechanism": "module_power_drop",
+     "prediction": "A power interruption should be followed by module initialization evidence."},
+    {"id": "H2", "mechanism": "transport_message_loss",
+     "prediction": "Message loss should produce timeouts without module initialization evidence."},
+    {"id": "H3", "mechanism": "incomplete_module_recovery",
+     "prediction": "An interrupted persistent transition may leave recovery evidence without a healthy ready state."},
+]
+_FOLLOWUP_CLUES = {
+    "module_initialization_recorded": (
+        "A new module initialization was recorded", ("H1",)),
+    "communication_recovered_with_continuing_uptime": (
+        "Communication recovered while module uptime continued", ("H2",)),
+    "recovery_attempt_left_module_unready": (
+        "A recovery attempt was recorded and the module remained unready", ("H3",)),
+    "nominal_exchange_recorded": (
+        "A nominal request, response, and ready-state exchange was recorded", ("H0",)),
+    "no_discriminating_record": (
+        "No discriminating record was available", None),
+}
 _MECHANIC_KEYS = {"schema_version", "source", "epistemic_status", "dtcs",
                   "scanner_report", "freeze_frame", "measurements", "history"}
 
@@ -256,6 +280,55 @@ def _current_consumer_schema_ok(payload):
             and _assessment_schema_ok(payload.get("bench_assessment")))
 
 
+def _followup_schema_ok(payload, observations):
+    version = payload.get("schema_version")
+    if version == "case-file.v1":
+        return "reported_followups" not in payload and "model_compatible_hypotheses" not in payload
+    if version != "case-file.v2":
+        return False
+    records = payload.get("reported_followups")
+    hypotheses = payload.get("hypotheses")
+    if (not isinstance(records, list) or not 1 <= len(records) <= 8
+            or not isinstance(hypotheses, list)):
+        return False
+    if hypotheses != _HYPOTHESES:
+        return False
+    compatible = list(_HYPOTHESIS_IDS)
+    mechanic_texts = [item.get("text") for item in observations
+                      if isinstance(item, dict) and item.get("source") == "mechanic"]
+    expected_texts = []
+    required = {
+        "schema_version", "source", "epistemic_status", "round_number",
+        "parent_case_sha256", "clue_code", "reported_text",
+        "previous_candidates", "model_compatible_hypotheses",
+    }
+    for index, record in enumerate(records, start=2):
+        if not isinstance(record, dict) or set(record) != required:
+            return False
+        clue_code = record.get("clue_code")
+        clue = _FOLLOWUP_CLUES.get(clue_code) if isinstance(clue_code, str) else None
+        if (record.get("schema_version") != "human-followup.v1"
+                or record.get("source") != "mechanic"
+                or record.get("epistemic_status") != "reported_by_mechanic_not_verified"
+                or type(record.get("round_number")) is not int
+                or record.get("round_number") != index
+                or not isinstance(record.get("parent_case_sha256"), str)
+                or not _FOLLOWUP_DIGEST.fullmatch(record["parent_case_sha256"])
+                or clue is None or record.get("reported_text") != clue[0]
+                or record.get("previous_candidates") != compatible):
+            return False
+        candidates = compatible if clue[1] is None else [item for item in compatible if item in clue[1]]
+        if record.get("model_compatible_hypotheses") != candidates:
+            return False
+        compatible = candidates
+        expected_texts.append(clue[0])
+    if (payload.get("model_compatible_hypotheses") != compatible
+            or payload.get("decision") != "ABSTAIN"
+            or mechanic_texts[-len(expected_texts):] != expected_texts):
+        return False
+    return True
+
+
 def verify_document(document):
     """Check the case envelope, observation structure and chain independently."""
     envelope = document if isinstance(document, dict) else {}
@@ -268,7 +341,9 @@ def verify_document(document):
     except (TypeError, ValueError):
         seal_ok = False
     payload = payload if isinstance(payload, dict) else {}
-    schema_ok = (envelope_ok and payload.get("schema_version") == "case-file.v1"
+    payload_version = payload.get("schema_version")
+    schema_ok = (envelope_ok and isinstance(payload_version, str)
+                 and payload_version in {"case-file.v1", "case-file.v2"}
                  and _text(payload.get("case_id")))
     observations = payload.get("observations", [])
     events = []
@@ -298,6 +373,8 @@ def verify_document(document):
         if field in payload:
             schema_ok = schema_ok and _text(payload[field])
     chained = any(CHAIN_FIELDS.intersection(event) for event in events)
+    schema_ok = schema_ok and _followup_schema_ok(
+        payload, observations if isinstance(observations, list) else [])
     schema_ok = schema_ok and _current_consumer_schema_ok(payload)
     # The pre-chain producer projected each event to these three public fields.
     projected = events and all(set(event) == {"source", "sequence", "event_type"} for event in events)

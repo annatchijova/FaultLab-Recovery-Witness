@@ -49,6 +49,15 @@ def report(data):
         lines.append("  " + quoted(assessment["reason"]))
         match = assessment["matched_hypothesis"]
         lines.append("  Matching host hypothesis: " + quoted("unresolved" if match is None else match))
+    if "reported_followups" in payload:
+        lines.append("\nMechanic-reported follow-up (not verified vehicle evidence)")
+        for item in payload["reported_followups"]:
+            lines.append(f"  Round {item['round_number']}: " + quoted(item["reported_text"]))
+            lines.append("  Parent case SHA-256: " + quoted(item["parent_case_sha256"]))
+        candidates = payload["model_compatible_hypotheses"]
+        lines.append("  Compatible with fixed reference catalogue: " + quoted(
+            ", ".join(candidates) if candidates else "none"))
+        lines.append("  This comparison does not diagnose the real vehicle.")
     for label, field in (("Decision", "decision"), ("Scope", "decision_scope"),
                          ("Proposed observation for human review", "next_observation")):
         lines.append("\n" + label + "\n  " + quoted(payload[field]))

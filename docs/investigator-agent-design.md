@@ -1,7 +1,10 @@
 # Investigator Agent Design — Level 1
 
-**Status:** Narration-only slice implemented and wired into the CLI
-(`--narrative-output`, `--narrator-backend {null,openai}`). The OpenAI
+**Status:** The narration-only slice is implemented and wired into the CLI
+(`--narrative-output`, `--narrator-backend {null,openai}`). The bounded
+mechanic follow-up flow is implemented as `case-file.v2`; it changes only
+compatibility with the fixed reference catalogue and keeps the vehicle
+decision at `ABSTAIN`. The OpenAI
 adapter was live-verified in a development session on 2026-11-22 against the
 real API: the call succeeded and the sealed case file (`payload` and
 `sha256`) was byte-identical before and after narration. That live check was
@@ -18,10 +21,17 @@ investigator. Given mechanic text and public bench observations, it:
 - validates the public-evidence boundary (rejects hidden oracle keys, mixed
   execution identities, broken event chains);
 - runs `experiment.assess()`, a closed-form hypothesis-elimination over the
-  three fixed host fixture signatures (H1 power drop, H2 transport loss, H3
-  incomplete recovery);
+  four fixed host fixture signatures (H0 nominal exchange, H1 power drop, H2
+  transport loss, H3 incomplete recovery);
 - returns a `case-file.v1` payload with `hypotheses`, `bench_assessment`,
   `next_observation`, and a hardcoded `decision = "ABSTAIN"`.
+
+`recovery_witness.followup.apply_followup()` accepts only a fixed clue code,
+adds its mechanic-reported provenance, links the previous case digest, and
+updates `model_compatible_hypotheses` under the reference-catalogue mapping.
+It does not parse free text, change the host bench assessment, or change the
+vehicle decision. It produces a `case-file.v2` payload; the independent
+verifier continues to accept existing `case-file.v1` cases.
 
 When present, the validated `mechanic_record` is included in the read-only
 narration summary as explicitly labeled untrusted context. It is not passed to
@@ -36,17 +46,21 @@ float-free, and sealed before anything else can touch it.
 ## What is still missing
 
 The current investigator uses a fixed hypothesis catalogue and deterministic
-host signatures. The narrator explains the already-sealed figures; it does
-not generate, rank, or select hypotheses, choose experiments, or make a
-vehicle diagnosis. Any future adaptive investigator must remain outside the
-deterministic decision path unless its authority boundary is redesigned and
-independently reviewed.
+host signatures. The follow-up update only compares a mechanic-selected
+structured clue with that fixed catalogue; it does not infer from arbitrary
+language or model combined vehicle faults. The narrator explains the
+already-sealed figures; it does not generate, rank, or select hypotheses,
+choose experiments, or make a vehicle diagnosis. Any future adaptive
+investigator must remain outside the deterministic decision path unless its
+authority boundary is redesigned and independently reviewed.
 
 ## Non-goals for this slice
 
 - The LLM does not choose, rank, or filter hypotheses. The fixture catalogue
-  is closed (3 signatures); `experiment.assess()` remains the only place that
-  decides `matched_hypothesis` / `candidate_prefixes`.
+  is closed (H0–H3); `experiment.assess()` remains the only place that decides
+  bench `matched_hypothesis` / `candidate_prefixes`. The separate structured
+  follow-up rule updates only `model_compatible_hypotheses` and labels that
+  set as catalogue-relative.
 - The LLM does not change `decision` or `decision_scope`. Both stay
   hardcoded to `ABSTAIN` and the vehicle-evidence disclaimer.
 - The LLM never receives bench internals beyond what the sealed payload
@@ -64,6 +78,12 @@ investigate() ──▶ payload (case-file.v1)
                       ▼
 build_case_file() ──▶ sealed-case-file.v1   (sha256 computed HERE)
                       │
+          optional structured mechanic follow-up
+                       ▼
+apply_followup() ──▶ payload (case-file.v2; ABSTAIN unchanged)
+                       │
+build_case_file() ──▶ sealed-case-file.v1   (new digest + parent digest)
+                       │
         ┌─────────────┴──────────────┐
         │   read-only summary          │
         ▼                              │
@@ -91,9 +111,9 @@ file side is byte-identical.
 
 - `build_narration_summary(case_file)` — reads a `sealed-case-file.v1`
   envelope only; raises if the schema tag is missing, a hidden oracle key is
-  present, or `mechanic_record` is not an object (defense in depth; these
-  conditions should already be unreachable given the upstream boundary, but
-  the narrator must not assume it).
+  present, or mechanic follow-up fields have the wrong shape (defense in depth;
+  these conditions should already be unreachable given the upstream boundary,
+  but the narrator must not assume it).
 - `render_prompt(summary)` — builds a prompt that lists the case id,
   mechanic observations, hypotheses, the matched hypothesis or remaining
   candidates, the next requested observation, and the fixed decision/scope,

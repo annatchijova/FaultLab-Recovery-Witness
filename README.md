@@ -206,6 +206,14 @@ evidence, and integrity checks. Download PDF uses the existing report renderer.
 Historical cases that pass the readable checks show an evidence warning when
 the event chain is unavailable.
 
+After opening a readable case, the mechanic can add a structured follow-up
+clue from the vehicle record. Each update creates a new sealed `case-file.v2`
+with the previous case digest, retains the original evidence, and updates only
+compatibility with the fixed reference catalogue. It keeps the vehicle
+decision at `ABSTAIN`; it does not turn simulated signatures into a diagnosis.
+See [docs/investigation-rounds.md](docs/investigation-rounds.md) for the clue
+contract, scope, and limits.
+
 To enable AI synthesis, set `OPENAI_API_KEY` in the server's environment and
 add `--openai-intake` to the command. **Synthesize with OpenAI** sends only the
 questionnaire answers and returns an editable draft. **Prepare local draft**
