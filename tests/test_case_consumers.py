@@ -8,6 +8,7 @@ import unittest
 from recovery_witness.harness import build_case_file
 from recovery_witness.investigator import InvestigationInput, investigate
 from recovery_witness.mechanic_record import MechanicRecord
+from recovery_witness.sealing import chain_events
 
 sys.path.insert(0, str(Path(__file__).resolve().parents[1] / "tools"))
 from review_case import report
@@ -15,6 +16,35 @@ from verify_case import host_events, parse_document, verify_document
 
 
 class CaseConsumerTests(unittest.TestCase):
+    def test_report_recomputes_probe_instead_of_trusting_resealed_assessment(self):
+        events = chain_events([
+            dict(schema_version="event.v1", case_id="case", run_id="run", sequence=1,
+                 event_type="diagnostic_request", source="bench", clock_domain="simulated",
+                 observed=True),
+            dict(schema_version="event.v1", case_id="case", run_id="run", sequence=2,
+                 event_type="response_timeout", source="bench", clock_domain="simulated",
+                 observed=True),
+        ])
+        payload = investigate(InvestigationInput(
+            "case", ("Intermittent timeout",), tuple(events)))
+        payload["hypotheses"][1]["mechanism"] = "caller_supplied_label"
+        payload["bench_assessment"]["next_bench_probe"] = {
+            "sequence": 99,
+            "predictions": {"H1": "forged_event"},
+        }
+        document = build_case_file(payload)
+
+        rendered = report(json.dumps(document).encode())
+
+        self.assertIn("Next simulated bench observation: sequence 3", rendered)
+        self.assertIn('H1 predicts "module_restart"', rendered)
+        self.assertIn('H2 predicts "transport_recovered"', rendered)
+        self.assertIn("differs from stored assessment; recomputed output is shown", rendered)
+        self.assertIn("hypothesis descriptions differ from the fixed reference catalogue", rendered)
+        self.assertNotIn("forged_event", rendered)
+        self.assertIn("not vehicle observations", rendered)
+        self.assertIn("does not authenticate the producer", rendered)
+
     def test_mechanic_only_case_is_reviewable_without_bench_attestation(self):
         payload = investigate(InvestigationInput("case", ("Intermittent timeout",), ()))
         document = build_case_file(payload)
@@ -24,6 +54,7 @@ class CaseConsumerTests(unittest.TestCase):
         self.assertEqual(result["bench_event_count"], 0)
         self.assertIsNone(result["event_integrity_ok"])
         self.assertIn("No observations recorded", report(json.dumps(document).encode()))
+        self.assertIn("Next simulated bench observation: sequence 2", report(json.dumps(document).encode()))
         with self.assertRaisesRegex(ValueError, "No host events"):
             host_events(payload)
 

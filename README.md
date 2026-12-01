@@ -200,9 +200,12 @@ The six host scenarios cover module power loss, transport message loss,
 incomplete recovery, a nominal exchange, a partial capture, and a trace outside
 the reference catalogue. The simulated outcome appears alongside the bounded
 vehicle decision. Sample results and imports of sealed case files (up to 1 MiB)
-are also available. The workspace shows the event sequence,
-competing hypotheses, the vehicle decision and its scope, mechanic-reported
-evidence, and integrity checks. Download PDF uses the existing report renderer.
+are also available. The workspace recomputes the bench plan from the recorded
+public event sequence, shows per-hypothesis predictions, and flags a stored
+assessment or hypothesis catalogue that differs. It shows the vehicle
+observation separately. The self-contained SHA-256 seal checks content
+consistency; it does not authenticate who produced the case. Download PDF uses
+the same recomputed plan.
 Historical cases that pass the readable checks show an evidence warning when
 the event chain is unavailable.
 

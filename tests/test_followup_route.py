@@ -14,7 +14,7 @@ sys.path.insert(0, str(ROOT / "python"))
 import serve_review
 from recovery_witness.harness import build_case_file
 from recovery_witness.investigator import InvestigationInput, investigate
-from recovery_witness.sealing import CANONICALIZE_VERSION, seal
+from recovery_witness.sealing import CANONICALIZE_VERSION, chain_events, seal
 from verify_case import parse_document, verify_document
 
 
@@ -73,6 +73,29 @@ class FollowupRouteTests(unittest.TestCase):
         self.assertEqual(result["payload"]["schema_version"], "case-file.v2")
         self.assertEqual(result["payload"]["decision"], "ABSTAIN")
         self.assertEqual(result["payload"]["model_compatible_hypotheses"], ["H1"])
+
+    def test_review_returns_recomputed_assessment_and_flags_stored_mismatch(self):
+        events = chain_events([
+            dict(schema_version="event.v1", case_id="REVIEW-HTTP", run_id="run", sequence=1,
+                 event_type="diagnostic_request", source="bench", clock_domain="simulated",
+                 observed=True),
+            dict(schema_version="event.v1", case_id="REVIEW-HTTP", run_id="run", sequence=2,
+                 event_type="response_timeout", source="bench", clock_domain="simulated",
+                 observed=True),
+        ])
+        payload = investigate(InvestigationInput(
+            "REVIEW-HTTP", ("Intermittent timeout",), tuple(events)))
+        payload["hypotheses"][1]["mechanism"] = "caller_supplied_label"
+        payload["bench_assessment"]["next_bench_probe"] = {
+            "sequence": 99, "predictions": {"H1": "forged_event"},
+        }
+        document = build_case_file(payload)
+
+        result = serve_review.review(json.dumps(document).encode())
+
+        self.assertEqual(result["derived_bench_assessment"]["next_bench_probe"]["sequence"], 3)
+        self.assertFalse(result["bench_assessment_matches_events"])
+        self.assertFalse(result["hypothesis_catalogue_matches"])
 
     def test_route_rejects_forged_parent_seal(self):
         parent = self.initial_case()

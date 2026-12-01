@@ -3,8 +3,14 @@
 import argparse
 import json
 from pathlib import Path
+import sys
 
-from verify_case import read_bounded_file, verified_document
+ROOT = Path(__file__).resolve().parents[1]
+sys.path.insert(0, str(ROOT / "python"))
+
+from recovery_witness.experiment import assess
+from recovery_witness.catalogue import hypotheses as fixed_hypothesis_catalogue
+from verify_case import host_events, read_bounded_file, verified_document
 
 
 def quoted(value):
@@ -13,10 +19,26 @@ def quoted(value):
     return json.dumps(value, ensure_ascii=True)
 
 
+def recompute_bench_assessment(payload):
+    """Recompute the assessment from public events; never trust its stored copy."""
+
+    observations = [item for item in payload["observations"] if item["source"] == "bench"]
+    try:
+        events = host_events(payload, observations) if observations else []
+    except ValueError:
+        return None
+    return assess(events, payload["case_id"])[0]
+
+
+def matches_fixed_hypothesis_catalogue(payload):
+    return payload.get("hypotheses") == fixed_hypothesis_catalogue()
+
+
 def report(data):
     case = verified_document(data, allow_unattested=True)
     payload = case["payload"]
     lines = ["Case " + quoted(payload["case_id"]), "SHA-256 " + case["sha256"]]
+    lines.append("The SHA-256 seal checks content consistency; it does not authenticate the producer.")
     for source, field in (("mechanic", "text"), ("bench", "event_type")):
         observations = [item for item in payload["observations"] if item["source"] == source]
         lines.append("\n" + source.capitalize() + " observations")
@@ -38,17 +60,38 @@ def report(data):
             lines.append(f"  Measurement: {measurement['name']} = {measurement['value']}{unit}")
         for entry in record["history"]:
             lines.append("  History: " + quoted(entry))
-    lines.append("\nCompeting hypotheses")
+    catalogue_matches = matches_fixed_hypothesis_catalogue(payload)
+    lines.append("\nCompeting hypotheses recorded in the case")
+    if not catalogue_matches:
+        lines.append("  Warning: hypothesis descriptions differ from the fixed reference catalogue.")
     if not isinstance(payload["hypotheses"], list) or len(payload["hypotheses"]) < 2:
         raise ValueError("Missing rival hypotheses")
     for item in payload["hypotheses"]:
         lines.append("  " + quoted(item["mechanism"]) + " — " + quoted(item["prediction"]))
     if "bench_assessment" in payload:
-        assessment = payload["bench_assessment"]
-        lines.append("\nHost experiment\n  " + quoted(assessment["requested_experiment"]))
-        lines.append("  " + quoted(assessment["reason"]))
-        match = assessment["matched_hypothesis"]
-        lines.append("  Matching host hypothesis: " + quoted("unresolved" if match is None else match))
+        stored_assessment = payload["bench_assessment"]
+        assessment = recompute_bench_assessment(payload)
+        lines.append("\nHost experiment")
+        if assessment is None:
+            lines.append("  Stored assessment could not be replayed from the available event fields.")
+        else:
+            agrees = assessment == stored_assessment
+            lines.append("  Recomputed from recorded public events: " +
+                         ("matches stored assessment" if agrees else
+                          "differs from stored assessment; recomputed output is shown"))
+            lines.append("  " + quoted(assessment["requested_experiment"]))
+            lines.append("  " + quoted(assessment["reason"]))
+            match = assessment["matched_hypothesis"]
+            lines.append("  Matching host hypothesis: " + quoted("unresolved" if match is None else match))
+        probe = assessment["next_bench_probe"] if assessment is not None else None
+        if probe is None:
+            if assessment is not None:
+                lines.append("  Next simulated bench observation: none selected by the recomputed assessment")
+        else:
+            lines.append(f"  Next simulated bench observation: sequence {probe['sequence']}")
+            for hypothesis_id, event_type in sorted(probe["predictions"].items()):
+                lines.append(f"    {hypothesis_id} predicts " + quoted(event_type))
+        lines.append("  Bench predictions are conditional and are not vehicle observations.")
     if "reported_followups" in payload:
         lines.append("\nMechanic-reported follow-up (not verified vehicle evidence)")
         for item in payload["reported_followups"]:

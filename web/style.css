@@ -57,7 +57,7 @@ button:disabled, select:disabled { cursor: default; opacity: .56; }
 .file-button:has(input:disabled) { opacity: .56; }
 .export span { margin-left: 6px; }
 .status { min-height: 1.5em; color: var(--muted); font-size: .85rem; margin: 10px 0 17px; }
-.error, .badge.warn, #issues { color: var(--warning); }
+.error, .badge.warn, #issues, .status.warn { color: var(--warning); }
 .case-heading { display: flex; justify-content: space-between; align-items: end; gap: 14px; margin: 0 0 16px; }
 .case-heading h2 { font-size: clamp(1.4rem, 3.5vw, 2.45rem); letter-spacing: -.04em; overflow-wrap: anywhere; }
 .badge { font: 600 .72rem/1.35 var(--mono); border: 1px solid var(--line); border-radius: 30px; padding: 8px 12px; color: var(--accent); flex-shrink: 0; }
@@ -96,6 +96,8 @@ code, pre { font-family: var(--mono); }
 .finding-evidence #finding-observed { color: var(--accent); font-weight: 650; }
 .timeline li.pivotal .event-index { background: var(--accent); color: var(--background); }
 .timeline li.pivotal strong { color: var(--accent); }
+.bench-predictions { margin: 10px 0 0; padding-left: 20px; }
+.bench-predictions li { margin: 5px 0; }
 .next { margin-top: 20px; padding-top: 14px; border-top: 1px solid var(--line); }
 .next p { margin-top: 5px; }
 .hypotheses { display: grid; grid-template-columns: repeat(3, 1fr); gap: 10px; }

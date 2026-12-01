@@ -135,9 +135,11 @@ function renderFinding(assessment, events, match, result) {
   return null;
 }
 
-function render({payload, sha256, verification}, source) {
+function render({payload, sha256, verification, derived_bench_assessment: derivedBenchAssessment,
+  bench_assessment_matches_events: assessmentMatchesEvents,
+  hypothesis_catalogue_matches: hypothesisCatalogueMatches}, source) {
   const events = payload.observations.filter(item => item.source === "bench");
-  const assessment = payload.bench_assessment;
+  const assessment = derivedBenchAssessment;
   const match = verification.valid ? assessment?.matched_hypothesis : null;
 
   setText("source", source);
@@ -157,7 +159,68 @@ function render({payload, sha256, verification}, source) {
   setText("decision", payload.decision);
   setText("scope", payload.decision_scope);
   setText("next", payload.next_observation);
-  setText("assessment", assessment?.scope || "Predictions recorded in the case");
+  setText("assessment", hypothesisCatalogueMatches === false
+    ? "Hypothesis descriptions in this case differ from the fixed reference catalogue."
+    : assessment?.scope || "Predictions recorded in the case");
+  const probe = assessment?.next_bench_probe;
+  const probeStatus = byId("bench-plan-status");
+  const probeRequest = byId("bench-plan-request");
+  const predictions = byId("bench-plan-predictions");
+  const mismatch = assessmentMatchesEvents === false
+    ? "The stored assessment differed; showing the recomputed result. " : "";
+  const catalogueWarning = hypothesisCatalogueMatches === false
+    ? "Stored hypothesis descriptions differ from the fixed reference catalogue. " : "";
+  const warningPrefix = `${catalogueWarning}${mismatch}`;
+  const integrity = verification.valid ? ""
+    : "The event chain is unavailable; this is recomputed from recorded data only. ";
+  predictions.replaceChildren();
+  if (!assessment) {
+    setText("bench-plan-status", `${warningPrefix}This assessment cannot be recomputed from the available public event fields.`);
+    probeRequest.hidden = true;
+  } else if (!verification.case_seal_ok || !verification.case_schema_ok) {
+    setText("bench-plan-status", "Unavailable because the case seal or schema did not pass verification.");
+    probeRequest.hidden = true;
+  } else if (verification.bench_event_count === 0) {
+    setText("bench-plan-status", `${warningPrefix}No host trace is recorded for this case.` +
+      (probe ? ` The next distinguishing event is simulated sequence ${probe.sequence}.` : ""));
+    setText("bench-plan-request", `${assessment.requested_experiment} ${assessment.reason}`);
+    probeRequest.hidden = false;
+    if (probe) {
+      const hypothesesById = new Map(payload.hypotheses.map(item => [item.id, item]));
+      predictions.replaceChildren(...Object.entries(probe.predictions).map(([id, eventType]) => {
+        const hypothesis = hypothesesById.get(id);
+        const description = hypothesis && hypothesisCatalogueMatches !== false
+          ? `${id} (${readableName(hypothesis.mechanism)})` : id;
+        return element("li", `${description}: ${readableName(eventType)}`);
+      }));
+    }
+  } else if (!verification.valid) {
+    setText("bench-plan-status", `${warningPrefix}${integrity}The host event integrity checks did not pass.`);
+    probeRequest.hidden = true;
+  } else if (probe) {
+    setText("bench-plan-status", `${warningPrefix}${integrity}The next discriminating event is simulated sequence ${probe.sequence}.`);
+    setText("bench-plan-request", `${assessment.requested_experiment} ${assessment.reason}`);
+    probeRequest.hidden = false;
+    const hypothesesById = new Map(payload.hypotheses.map(item => [item.id, item]));
+    predictions.replaceChildren(...Object.entries(probe.predictions).map(([id, eventType]) => {
+      const hypothesis = hypothesesById.get(id);
+      const description = hypothesis && hypothesisCatalogueMatches !== false
+        ? `${id} (${readableName(hypothesis.mechanism)})` : id;
+      return element("li", `${description}: ${readableName(eventType)}`);
+    }));
+  } else if (assessment.matched_hypothesis) {
+    setText("bench-plan-status", `${warningPrefix}The recomputed complete simulated signature matches ${assessment.matched_hypothesis}; no further event was requested.`);
+    probeRequest.hidden = true;
+  } else if (assessment.candidate_prefixes.length === 0) {
+    setText("bench-plan-status", `${warningPrefix}The recorded trace fits none of the current reference signatures; this assessment selected no next probe.`);
+    probeRequest.hidden = true;
+  } else {
+    setText("bench-plan-status", `${warningPrefix}The recomputed assessment has no additional discriminating event at this capture prefix.`);
+    setText("bench-plan-request", `${assessment.requested_experiment} ${assessment.reason}`);
+    probeRequest.hidden = false;
+  }
+  probeStatus.classList.toggle("warn", !verification.valid || assessmentMatchesEvents === false ||
+    hypothesisCatalogueMatches === false || !assessment);
   const compatible = new Set(payload.model_compatible_hypotheses || payload.hypotheses.map(item => item.id));
   byId("hypotheses").replaceChildren(...payload.hypotheses.map(item => {
     const matched = match && item.id === match;

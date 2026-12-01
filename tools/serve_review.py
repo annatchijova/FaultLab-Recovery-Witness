@@ -11,7 +11,7 @@ from http.server import BaseHTTPRequestHandler, ThreadingHTTPServer
 from pathlib import Path
 
 from export_report_pdf import build_pdf
-from review_case import report
+from review_case import matches_fixed_hypothesis_catalogue, recompute_bench_assessment, report
 from verify_case import MAX_CASE_FILE_BYTES, parse_document, verify_document
 
 ROOT = Path(__file__).resolve().parents[1]
@@ -111,7 +111,13 @@ def review(data):
             record["freeze_frame"] = json.dumps(record["freeze_frame"], indent=2, ensure_ascii=True)
         for measurement in record["measurements"]:
             measurement["value"] = str(measurement["value"])
-    return {"payload": payload, "sha256": document["sha256"], "verification": verification}
+    derived_assessment = recompute_bench_assessment(payload)
+    return {"payload": payload, "sha256": document["sha256"], "verification": verification,
+            "derived_bench_assessment": derived_assessment,
+            "hypothesis_catalogue_matches": matches_fixed_hypothesis_catalogue(payload),
+            "bench_assessment_matches_events": (
+                derived_assessment == payload.get("bench_assessment")
+                if derived_assessment is not None else None)}
 
 
 class Workspace(BaseHTTPRequestHandler):

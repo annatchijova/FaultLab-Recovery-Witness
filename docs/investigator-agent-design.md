@@ -26,6 +26,14 @@ investigator. Given mechanic text and public bench observations, it:
 - returns a `case-file.v1` payload with `hypotheses`, `bench_assessment`,
   `next_observation`, and a hardcoded `decision = "ABSTAIN"`.
 
+The review workspace and report recompute the bench plan from the recorded
+public event sequence instead of trusting the stored
+`bench_assessment.next_bench_probe`. They show per-hypothesis predictions,
+flag a stored assessment or hypothesis-catalogue mismatch, and label the plan
+as laboratory output, separately from the next observation proposed for the
+vehicle. This replay checks consistency with the event data; the
+self-contained SHA-256 seal does not authenticate who produced the case.
+
 `recovery_witness.followup.apply_followup()` accepts only a fixed clue code,
 adds its mechanic-reported provenance, links the previous case digest, and
 updates `model_compatible_hypotheses` under the reference-catalogue mapping.
