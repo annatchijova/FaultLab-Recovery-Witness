@@ -307,11 +307,28 @@ The source check in this documentation pass independently confirmed the parent
 and the mechanic-only provenance fields. It did not independently rerun the
 cross-audit probes or use Cronos tools.
 
+### RW4-10 remediation follow-up
+
+The runner now creates each missing component of the output parent chain
+individually with mode `0700`, without changing modes on existing components.
+It rejects symlinks and non-directory components. The regression test runs a
+nested output path under `umask 0000` and confirms the newly created parents,
+output, study, and private directories are all `0700`; another test confirms a
+symlink parent fails before writing. Python tests pass 120/120 and CTest passes
+3/3. This closes the observed inherited-umask behavior on the tested POSIX host.
+Existing parent permissions and ownership, concurrent changes by another process,
+Windows ACLs, and second-UID access remain untested; RW4-10 stays quarantined for
+those deployment and race conditions. RW4-11 remains a provenance design question.
+Skills applied for this remediation: `audit-before-patch`,
+`claim-provenance-discipline`, `finding-custody`, and
+`known-defect-disposition`.
+
 ## Limitations and deferred checks
 
 - Source fixes and the independent cross-audit were completed after this
   round’s initial evidence. RW4-08/RW4-09 remain quarantined for their stated
-  residuals; RW4-10 and RW4-11 are newly recorded open items.
+  residuals; RW4-10's observed umask defect is remediated but remains
+  quarantined for the stated residuals, and RW4-11 remains open.
 - No second-UID/second-group test was available; group membership and practical
   reachability of a shared output path were not established.
 - No OpenAI request was sent. Model behavior, provider retention, and billing

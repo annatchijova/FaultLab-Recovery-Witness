@@ -2,6 +2,7 @@
 
 import argparse
 import json
+import stat
 import sys
 import tempfile
 from uuid import uuid4
@@ -22,6 +23,21 @@ LABELS = {
 
 def _create_private_directory(path):
     path.mkdir(mode=0o700)
+
+
+def _create_private_directory_chain(path):
+    """Create missing path components privately without changing existing modes."""
+    absolute = Path(path).absolute()
+    current = Path(absolute.anchor)
+    for component in absolute.parts[1:]:
+        current = current / component
+        try:
+            metadata = current.lstat()
+        except FileNotFoundError:
+            current.mkdir(mode=0o700)
+            continue
+        if stat.S_ISLNK(metadata.st_mode) or not stat.S_ISDIR(metadata.st_mode):
+            raise NotADirectoryError(f"Output parent component is not a real directory: {current}")
 
 
 def run(args, stage):
@@ -69,7 +85,7 @@ def main():
     parser.add_argument("--mechanic-observation", action="append", required=True)
     parser.add_argument("--output", type=Path, required=True, help="New study directory")
     args = parser.parse_args()
-    args.output.parent.mkdir(parents=True, exist_ok=True)
+    _create_private_directory_chain(args.output.parent)
     _create_private_directory(args.output)
     try:
         with tempfile.TemporaryDirectory(dir=args.output) as temporary:

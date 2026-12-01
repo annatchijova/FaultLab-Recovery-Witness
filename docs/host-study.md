@@ -23,12 +23,14 @@ free-text interpretation or adapt the running native process.
 The analyst reviews the proposed observation before taking any vehicle action.
 
 The private directory contains the three development oracles and the aggregate
-comparison. On POSIX, the runner creates the output, study, and private directories
-with owner-only mode `0700`. The runner also creates a missing caller-selected
-parent chain using the ambient process umask; under umask `0000`, those ancestors
-can be `0777` (tracked as RW4-10). Pre-create a protected parent directory or use
-a restrictive umask. Keep the private directory outside investigator inputs.
-Windows ACL behavior is not covered by this mode guarantee. The evaluation
+comparison. On POSIX, the runner creates the output, study, and private directories,
+plus each missing component of the caller-selected parent chain, with owner-only
+mode `0700`. Existing parent directories are not chmodded; their ownership,
+permissions, and ACLs remain the caller's responsibility. A symlink or
+non-directory in the parent chain causes the runner to fail closed. Keep the
+private directory outside investigator inputs. Windows ACL behavior and races
+with another process that can modify an existing parent are not covered by this
+mode guarantee. The evaluation
 counts exact signature matches, compares with a constant predictor and rotates
 labels as a negative control. There is one independent template per class.
 Repeating runs or changing identifiers cannot establish a useful ML holdout.
