@@ -230,7 +230,7 @@ the data-flow gap itself is confirmed.
 | Demo oracles | `demo_cases()` uses a `TemporaryDirectory`; only case bytes are retained in the server's case map. | No hidden-oracle persistence/re-ingestion path found in inspected startup code. Runtime filesystem inspection was not performed in this round. |
 | Intake oracle | `mechanic_intake.evaluate()` stages an oracle inside `TemporaryDirectory` and returns only the built case bytes. | No oracle bytes are returned by this function. A live route artifact check was not repeated. |
 | Narration sidecar | `case-narrative.v1` is written beside, not inside, the sealed case. | No code importing the sidecar was found. Human copying or future import paths remain outside the tested boundary. |
-| Same-host local caller | Prior Round 8 live evidence showed no-Origin case review succeeds and slow clients can occupy all eight workers until timeout. | Existing RW4-05/RW4-06 remain quarantined; this round did not re-run those socket probes or test another OS user. |
+| Same-host local caller | Loopback probe held eight incomplete POST bodies; the ninth request received 503 with `Connection: close`. The stalled requests returned 408 at the 10-second inactivity timeout and a subsequent GET returned 200. A single body sent in 12 seconds with 6-second gaps returned 422, not 408. | RW4-06 is partially mitigated: the worker count is bounded and idle requests time out, but the timeout is not a total deadline. A caller can extend worker occupancy with periodic bytes. This was tested only from loopback; no second OS user or external reachability was tested. |
 
 ## Skills applied
 
@@ -243,7 +243,8 @@ the data-flow gap itself is confirmed.
 `variant-analysis`, `forensic-persistence`,
 `forensic-logging-design`, `beyond-the-fix`, `offensive-reporting`,
 `daubert-defensible-writing`, `claim-provenance-discipline`,
-`finding-custody`, and `known-defect-disposition`.
+`finding-custody`, `known-defect-disposition`, `offensive-api-abuse`,
+`offensive-api-security`, and `falsifiable-testing`.
 
 ## Remediation follow-up
 
@@ -318,10 +319,66 @@ symlink parent fails before writing. Python tests pass 120/120 and CTest passes
 3/3. This closes the observed inherited-umask behavior on the tested POSIX host.
 Existing parent permissions and ownership, concurrent changes by another process,
 Windows ACLs, and second-UID access remain untested; RW4-10 stays quarantined for
-those deployment and race conditions. RW4-11 remains a provenance design question.
-Skills applied for this remediation: `audit-before-patch`,
-`claim-provenance-discipline`, `finding-custody`, and
-`known-defect-disposition`.
+those deployment and race conditions.
+
+### RW4-11 provenance adjudication
+
+- **Firstness:** `/api/draft` returns the generated values and a mode label;
+  the browser asks the mechanic to review and edit them, then `/api/evaluate`
+  receives only the submitted fields and scenario. The sealed record carries
+  `source: mechanic` and `epistemic_status: reported_by_mechanic_not_verified`.
+- **Secondness:** the UI review is explicit and the deterministic case decision
+  is not changed by the draft path. The sealed artifact nevertheless cannot
+  distinguish human-only input, a local draft, or an OpenAI-assisted draft.
+  Reports identify mechanic content as reported rather than vehicle ground
+  truth, so this does not establish a false vehicle fact or a skipped review.
+- **Thirdness:** the intake flow drops transformation provenance before sealing.
+  This is a confirmed traceability limitation only if the case must preserve
+  whether/how a model assisted; it is not a confirmed bypass or verdict-integrity
+  vulnerability.
+- **Abduction/refutation:** the benign explanation is that mechanic confirmation
+  is the required provenance and all input is already explicitly unverified.
+  That explains the present labels and protected decision path, but not a future
+  need to audit model assistance. No live provider response was used, so this
+  review cannot establish that a model draft was used, reviewed, or semantically
+  safe.
+- **Disposition:** keep RW4-11 quarantined as a provenance design question.
+  Decide whether mechanic confirmation is sufficient. If model attribution is
+  required, use a server-issued receipt bound to the input, draft, mode, and
+  expiry, and seal its digest plus whether the confirmed fields differ from the
+  draft. A client-supplied mode label alone would not prove provenance. Keep
+  the mechanic-reported epistemic status and deterministic decision path intact.
+
+Skills applied to this adjudication: `client-side-trust-boundary`,
+`data-provenance-mapping`, `finding-custody`, and `audit-before-patch`.
+
+### RW4-06 slow-client loopback induction
+
+- **Firstness:** with the service bound to `127.0.0.1:18765`, eight POSTs
+  declared a 20-byte JSON body and sent only `{`. A ninth GET received
+  `HTTP/1.1 503 Service Unavailable` with `Connection: close`. Closing the
+  eight clients restored a `200 OK` response. In a separate run, keeping the
+  eight requests open produced eight `408 Request Timeout` responses; after
+  10.5 seconds a GET received `200 OK`.
+- **Secondness:** the intended bound is a finite wait for incomplete requests
+  and recovery after the handler timeout. The server sets a 10-second socket
+  timeout, but a single request whose four-byte body arrived over 12 seconds
+  with two 6-second pauses completed parsing and returned `422 Unprocessable Entity`.
+  Therefore the timeout is based on inactivity, not total request duration.
+- **Thirdness:** the eight-worker cap bounds thread count, but same-host callers
+  can retain those workers by sending a fragment before each idle timeout. The
+  source predicts sustained occupancy for as long as fragments continue; an
+  indefinite run was not performed. This is bounded local availability impact,
+  not evidence of external reachability.
+- **Abduction/refutation:** the benign hypothesis was that the 10-second timeout
+  bounds each client's total occupancy. The 12-second trickle refutes that
+  hypothesis. The 503 and recovery results confirm the cap and release behavior.
+- **Disposition:** retain RW4-06 as `PARTIALLY_MITIGATED_QUARANTINED`. Consider
+  an absolute request deadline for headers and body, with tests for slow headers,
+  slow bodies, normal uploads, and slot recovery. No code changed in this probe.
+
+Skills applied to this induction: `offensive-api-abuse`,
+`offensive-api-security`, and `falsifiable-testing`.
 
 ## Limitations and deferred checks
 
@@ -334,9 +391,9 @@ Skills applied for this remediation: `audit-before-patch`,
 - No OpenAI request was sent. Model behavior, provider retention, and billing
   remain untested.
 - No QNX/SIFT VM was started or inspected.
-- No host suite was rerun in this documentation-focused audit. The output-mode
-  probe and prompt-construction probe above were run directly and their output
-  was read.
+- No full host unit suite was rerun in this documentation follow-up. The RW4-06
+  loopback inductions and earlier output-mode/prompt-construction probes were run
+  directly; their observed status lines and server responses were read.
 - No claim is made that this is the complete attack surface. The purpose of
   GUTS tracing was to expand beyond the prior HTTP-worker finding, not to close
   the broader quarantine.
