@@ -37,6 +37,14 @@ back into a decision path. Reports and PDFs render verified case content and
 explicitly call mechanic observations reported rather than ground truth. These
 controls narrow, but do not erase, the two findings above.
 
+The later independent cross-audit reproduced the RW4-08 and RW4-09 mitigations
+within its tested scope, then identified two adjacent open items: RW4-10, where
+missing parent directories inherit ambient umask permissions, and RW4-11, where
+model assistance is not preserved as sealed provenance. RW4-11 is a provenance
+gap candidate, not evidence that the mechanic skipped the UI review or that the
+case decision changed. Both remain quarantined; the cross-audit was PARTIAL and
+left Windows ACLs, another local account, and live model behavior untested.
+
 ## Scope and threat model
 
 ### In scope
@@ -234,13 +242,15 @@ the data-flow gap itself is confirmed.
 `atomic-state-mutation`, `tamper-evident-audit-chain`,
 `variant-analysis`, `forensic-persistence`,
 `forensic-logging-design`, `beyond-the-fix`, `offensive-reporting`,
-`daubert-defensible-writing`, and `claim-provenance-discipline`.
+`daubert-defensible-writing`, `claim-provenance-discipline`,
+`finding-custody`, and `known-defect-disposition`.
 
 ## Remediation follow-up
 
-The later remediation changed both confirmed code paths while retaining their
-quarantine status pending the independent cross-audit. The host-study runner now
-creates the output, staged study, and private oracle directories with POSIX mode
+The later remediation changed both confirmed code paths. The cross-audit
+confirmed the tested behavior but retained quarantine for untested deployment
+conditions and semantic model behavior. The host-study runner now creates the
+output, staged study, and private oracle directories with POSIX mode
 `0700`. The narrator now serializes mechanic observations as a JSON array inside
 an explicit untrusted-data section; this makes embedded newlines data rather than
 prompt structure, but does not establish model-level prompt-injection immunity.
@@ -253,10 +263,55 @@ permission test runs the real study workflow under `umask 0002`, checks mode
 three oracle files. Windows ACLs, parent-directory writers, and real provider
 behavior remain unverified.
 
+## Independent cross-audit follow-up
+
+An independent Claude Code cross-audit recorded in the Desktop artifact
+`cronos_audit_rw4-08-rw4-09-crossaudit_2026-12-01.md` (trace
+`e9287162-5222-4b7b-9686-8afb71d53cb7`, chain hash
+`70e97d3abea74231fbcbc86fb5da8ed5704f8836fb6eb613d974634032ec976a`, 98
+entries, chain verified) reported PARTIAL quality with observational diversity
+2/3 and confidence 39/50. This section summarizes that inherited evidence; the
+full trace remains at the stated Desktop path.
+
+- **RW4-08:** the audit ran the real host study under umasks `0002`, `0022`,
+  `0077`, and `0000`; it reported output/study/private modes `0700` and oracle
+  modes `0600` for each run. A pre-existing output directory and a symlink at
+  the output path both produced `FileExistsError` before writing. Those results
+  strengthen the child-directory remediation for those POSIX conditions.
+- **New RW4-10:** when the output parent chain did not exist and umask was
+  `0000`, `args.output.parent.mkdir(parents=True, exist_ok=True)` created
+  ancestors at `0777`, while the final output remained `0700`. The trace did
+  not test a second UID, so cross-account modification is a conditional impact,
+  not an observed attack. Windows ACL behavior is **NOT TESTED**.
+- **RW4-09:** adversarial observations and structured mechanic-record values
+  containing forged markers, newlines, Unicode direction/zero-width/homoglyph
+  characters, quotes, backslashes, and control characters stayed inside one
+  JSON line and round-tripped exactly. The audit found no narrative sidecar
+  re-ingestion. This confirms the prompt-text framing only; no live model
+  response was requested, so semantic prompt-injection resistance remains
+  untested. It found `reported_followups` uses labels from a closed clue enum.
+- **New RW4-11:** source review found that OpenAI draft output can be submitted
+  through `/api/evaluate` and sealed in the same mechanic-reported fields as
+  local or human text, without model-assistance provenance in the case. The
+  browser explicitly tells the mechanic to review and edit the draft before
+  confirming. The server cannot attest that the review happened, but this is
+  not evidence that a user skipped it or that the verdict changed. Treat this
+  as a provenance-gap candidate adjacent to RW4-05, not as a confirmed bypass.
+- The cross-audit reported Python 119/119 and CTest 3/3 passing. It did not
+  test a Windows host, another local UID, a real OpenAI provider response, or
+  QNX/SIFT runtime behavior. Its Cronos quality was PARTIAL, so these limits
+  remain open rather than approved.
+
+The source check in this documentation pass independently confirmed the parent
+`mkdir` call, the browser review copy, the API's `confirmed`-only request shape,
+and the mechanic-only provenance fields. It did not independently rerun the
+cross-audit probes or use Cronos tools.
+
 ## Limitations and deferred checks
 
-- Source fixes were applied after this round’s evidence was recorded. Both
-  findings remain quarantined pending the requested later cross-audit.
+- Source fixes and the independent cross-audit were completed after this
+  round’s initial evidence. RW4-08/RW4-09 remain quarantined for their stated
+  residuals; RW4-10 and RW4-11 are newly recorded open items.
 - No second-UID/second-group test was available; group membership and practical
   reachability of a shared output path were not established.
 - No OpenAI request was sent. Model behavior, provider retention, and billing

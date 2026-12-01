@@ -3,14 +3,16 @@
 **Status:** Active quarantine; no finding in this ledger is security-closed.
 **Source audit:** [`red-team-round-4.md`](red-team-round-4.md), base
 `38bc519781a7f012d2c0ab59392312ae46b24235`.
-**Disposition date:** 2026-11-30.
+**Disposition date:** 2026-12-01.
 
-The code changes below are remediation evidence only. A second, independent
-cross-audit is required after the next development phase and before the QNX lab
-or the local OpenAI intake is exposed outside the single-operator setup. The
-cross-auditor must inspect the live tree, challenge each fix, and expand the
-scope beyond the five reported findings. Until that review, all rows stay in
-quarantine.
+The code changes below are remediation evidence only. An independent cross-audit
+of RW4-08 and RW4-09 was completed on 2026-12-01 and is summarized in
+[red-team-round-9.md](red-team-round-9.md). It confirmed their tested paths but
+kept both quarantined, identified RW4-10 and RW4-11, and left Windows ACLs,
+second-account access, and real provider behavior untested. No row in this ledger
+is security-closed. A broader cross-audit of the remaining findings is still
+required before the QNX lab or local OpenAI intake is exposed outside the
+single-operator setup.
 
 An independent pre-patch design review challenged the proposed changes. It
 called for iterative rather than recursive traversal, preserving compatibility
@@ -29,8 +31,10 @@ design review is not the later cross-audit.
 | RW4-05 | `PARTIALLY_MITIGATED_QUARANTINED` | With OpenAI intake enabled, `/api/draft` requires the exact loopback `Origin`; provider dispatch is serialized and capped at five attempted drafts per server process. Fake-adapter tests cover missing Origin, concurrent requests, and budget exhaustion. | `Origin` is caller-controlled by a local process, not authentication. The in-memory budget resets on restart. No real provider request was made. | Before multi-user or shared-host use, add an OS-backed access boundary or authenticated token flow and a durable/operator-visible spend limit; cross-audit same-host callers and restart behavior. |
 | RW4-06 | `PARTIALLY_MITIGATED_QUARANTINED` | `/api/evaluate` validates the confirmed record before taking a slot, permits one bench evaluation at a time, and caps ten bench evaluations per process. The server also caps request workers at eight and returns 503 when saturated. | Slow clients can occupy workers until the 10-second socket timeout. Evaluation budgets reset on restart, and the listen backlog is a separate queue. | Cross-auditor must test slow/incomplete clients, backlog behavior, crashed child processes, restart, and other routes that spawn work. |
 | RW4-07 | `REMEDIATED_QUARANTINED` | Case and sample CLI readers now stop at 1 MiB, reject non-regular files, and parse JSON with depth 64 and 100,000-value limits. Applied to verification, text/PDF reports, sample comparison, and probe replay. | Files produced internally by study/replay workflows have different trust assumptions. Future CLI readers may bypass this common boundary. | Cross-auditor must inventory all file inputs again, test byte/depth/node limits, symlink behavior, and memory use. |
-| RW4-08 | `REMEDIATED_QUARANTINED` | `run_host_study.py` now creates the output, study, and private directories with mode `0700`; a regression probe exercises `umask 0002`. | POSIX mode bits are covered; Windows ACLs and caller-selected parent-directory access remain unverified. The study output is not authenticated against a privileged or parent-directory writer. | Cross-audit the POSIX mode behavior, Windows ACLs, caller-selected parent permissions, and publication/cleanup behavior before shared-host use. See [red-team-round-9.md](red-team-round-9.md). |
-| RW4-09 | `REMEDIATED_QUARANTINED` | Mechanic observations now enter the optional narrator prompt as a JSON array in an explicit untrusted-data section. A hostile newline/marker regression probe checks framing and round-trip preservation. | Prompt framing does not guarantee immunity to model prompt injection; no live provider response was induced. The seal remains separate and unchanged. | Cross-audit all model-bound fields, prompt behavior, narration consumers, and whether human-facing output can be mistaken for verified vehicle evidence. See [red-team-round-9.md](red-team-round-9.md). |
+| RW4-08 | `REMEDIATED_QUARANTINED` | The independent cross-audit reproduced private output/study/private modes `0700` and oracle modes `0600` under umasks `0002`, `0022`, `0077`, and `0000`; pre-existing and symlink output paths failed closed. | Windows ACLs remain untested; the separate recursive parent-directory creation gap is tracked as RW4-10. No second-UID attack was exercised. | Audit Windows ACLs and recheck the final remediation with a second account; keep quarantined until those deployment conditions are assessed. See [red-team-round-9.md](red-team-round-9.md). |
+| RW4-09 | `REMEDIATED_QUARANTINED` | Cross-audit reproduced JSON framing and exact round trips for hostile mechanic observations and structured mechanic-record fields; follow-up labels are selected from a fixed clue enum. Repository search found no narrative sidecar reader. | No live provider response was induced, so model-level prompt-injection behavior remains untested. The seal remains separate and unchanged. | Retain quarantine until a provider-level adversarial check is performed or the optional model path is removed; see [red-team-round-9.md](red-team-round-9.md). |
+| RW4-10 | `CONFIRMED_CONFIGURATION_QUARANTINED` | `args.output.parent.mkdir(parents=True, exist_ok=True)` creates missing parent-chain directories using ambient permissions; the independent cross-audit observed `0777` for newly created ancestors under umask `0000`, while the final output remained `0700`. | This can expose or permit modification of path entries when the chosen parent chain is reachable by other local users; a second-UID exploit was not run. Windows ACL behavior is separately untested. | Create parent chains with owner-only permissions or require a pre-existing protected parent; verify under umask `0000` and test with a second account. See [red-team-round-9.md](red-team-round-9.md). |
+| RW4-11 | `PLAUSIBLE_PROVENANCE_GAP_QUARANTINED` | The optional OpenAI intake returns a draft with a mode label, but `/api/evaluate` accepts only `confirmed` values and the sealed case records them as mechanic-reported without preserving whether a draft was model-assisted. The UI explicitly asks the mechanic to review and edit before confirmation. | This is a provenance gap in the artifact, not evidence that the UI review was skipped or that the sealed decision changed. A direct caller can submit arbitrary confirmed values under existing RW4-05 local-access assumptions. | Decide whether a mechanic confirmation is sufficient provenance or whether the draft source and confirmation step must be recorded in the sealed payload. Cross-audit the API and user workflow; see [red-team-round-9.md](red-team-round-9.md). |
 
 ## Additional candidates for the cross-audit
 
