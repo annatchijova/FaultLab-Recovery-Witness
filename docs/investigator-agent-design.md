@@ -4,7 +4,9 @@
 (`--narrative-output`, `--narrator-backend {null,openai}`). The bounded
 mechanic follow-up flow is implemented as `case-file.v2`; it changes only
 compatibility with the fixed reference catalogue and keeps the vehicle
-decision at `ABSTAIN`. The OpenAI
+decision at `ABSTAIN`. A real-mechanic intake trial is planned but has not
+been run. Its purpose is usability and input fidelity, not diagnostic accuracy;
+see [`real-mechanic-trial-protocol.md`](real-mechanic-trial-protocol.md). The OpenAI
 adapter was live-verified in a development session on 2026-11-22 against the
 real API: the call succeeded and the sealed case file (`payload` and
 `sha256`) was byte-identical before and after narration. That live check was
@@ -61,6 +63,13 @@ already-sealed figures; it does not generate, rank, or select hypotheses,
 choose experiments, or make a vehicle diagnosis. Any future adaptive
 investigator must remain outside the deterministic decision path unless its
 authority boundary is redesigned and independently reviewed.
+
+For the planned mechanic trial, use local intake and **No bench trace**. The
+current case schema does not preserve whether model-assisted drafting occurred
+(RW4-11), so OpenAI intake is excluded from that trial until its provenance
+requirement is decided. Real-case feedback can assess wording, omitted fields,
+uncertainty preservation, and export usability; it cannot validate vehicle
+accuracy, QNX parity, or the reference catalogue.
 
 ## Non-goals for this slice
 

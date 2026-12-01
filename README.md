@@ -23,12 +23,19 @@ simulation produces conditional predictions, not a diagnosis.
 
 ## Project status
 
-This repository is in the research and architecture phase. A first host-side
-vertical slice now exists: a C++17 bench emits public observations separately
-from a hidden oracle, a Python harness invokes the investigator, and a sealed
-case file is produced while the system abstains from diagnosing the vehicle.
-The full laboratory, OpenAI-backed investigator, QNX execution, and
-demonstration format remain open.
+This repository is a research prototype. The current Level 1 host slice has a
+deterministic rule-based investigator, a C++17 scenario bench, browser intake
+and case review, structured mechanic follow-ups, sealed case files, and text/PDF
+reports. Optional OpenAI features can draft mechanic answers or narrate a sealed
+case; they do not make the vehicle decision.
+
+The QNX 8 SDK is installed in the SIFT VM. `docs/qnx-environment.md` records
+cross-compilation for x86-64 and AArch64 plus x86-64 QEMU smoke checks against an
+earlier source snapshot. The repository source has changed since that snapshot,
+so the current revision still needs QNX verification. The AArch64 runtime image
+is blocked by a missing startup binary, and host/QNX parity is not established.
+Real-vehicle diagnosis, a general AI investigator, and the final demonstration
+format remain open.
 
 The current research basis is in
 [`docs/investigacion-inicial.md`](docs/investigacion-inicial.md). The proposed
@@ -68,8 +75,9 @@ Mechanic and real vehicle
   symptoms, DTCs, scanner reports, freeze frames, measurements, history
                               |
                               v
-AI investigator via OpenAI API
-  evidence organization, rival hypotheses, predictions, test requests
+Deterministic Level 1 investigator (current)
+  fixed rival hypotheses, conditional bench predictions, ABSTAIN vehicle decision
+  optional OpenAI draft and post-seal narration; neither controls the decision
                               |
                               v
 QNX 8.0 experimental bench on QEMU
@@ -97,8 +105,12 @@ and not a claim that QEMU reproduces a physical CAN bus, electrical noise, power
 behavior, or a commercial ECU. Validated hardware or models would be required
 for those claims.
 
-The current SDK installation, cross-compilation, and x86-64 QNX runtime smoke
-evidence are recorded in [`docs/qnx-environment.md`](docs/qnx-environment.md).
+The SDK installation and QNX smoke evidence are recorded in
+[`docs/qnx-environment.md`](docs/qnx-environment.md). Those checks used a copied
+source snapshot that differs from the current repository source; rerun them
+before claiming QNX support for the current revision. The AArch64 binary
+cross-compiled, but its runtime image could not be built because the required
+`startup-qemu-virt` binary was unavailable.
 
 The proposed implementation split is:
 
@@ -209,6 +221,18 @@ the same recomputed plan.
 Historical cases that pass the readable checks show an evidence warning when
 the event chain is unavailable.
 
+#### Trial with a real mechanic case
+
+The planned field trial with a professional mechanic is for intake usability and
+faithful recording of real observations. Start the workspace without
+`--openai-intake`, choose **Prepare local draft**, and leave **No bench trace**
+selected. Do not pair real-vehicle observations with one of the simulated host
+scenarios. Use a case you are authorized to discuss, remove customer and vehicle
+identifiers, and save the JSON/PDF outside the repository. The case remains
+mechanic-reported; it is not a diagnosis or evidence that a simulated mechanism
+occurred in that vehicle. The step-by-step protocol is in
+[`docs/real-mechanic-trial-protocol.md`](docs/real-mechanic-trial-protocol.md).
+
 After opening a readable case, the mechanic can add a structured follow-up
 clue from the vehicle record. Each update creates a new sealed `case-file.v2`
 with the previous case digest, retains the original evidence, and updates only
@@ -253,8 +277,10 @@ The case seal and event chain are unkeyed hashes. They support integrity checks
 over the received bytes, but do not authenticate a producer or provide a
 trusted cross-run custody record. Two-file publication is ordered and
 collision-safe, but a process or system interruption can leave an orphan
-oracle. The current native and host implementation has not been validated on
-QNX. These limits are described in
+oracle. The QNX smoke checks in the environment record used an earlier source
+snapshot; the current native source has not been rerun on QNX. The host/QNX
+outputs have not been compared byte-for-byte, and the AArch64 runtime image is
+unavailable. These limits are described in
 [host artifact custody](docs/host-artifact-custody.md) and the
 [host recorder sample contract](docs/host-recorder-sample.md).
 
