@@ -23,7 +23,10 @@ free-text interpretation or adapt the running native process.
 The analyst reviews the proposed observation before taking any vehicle action.
 
 The private directory contains the three development oracles and the aggregate
-comparison. Keep that directory outside investigator inputs. The evaluation
+comparison. On POSIX, the runner creates the output, study, and private directories
+with owner-only mode `0700`. Keep the caller-selected parent directory protected and
+keep the private directory outside investigator inputs. Windows ACL behavior is
+not covered by this mode guarantee. The evaluation
 counts exact signature matches, compares with a constant predictor and rotates
 labels as a negative control. There is one independent template per class.
 Repeating runs or changing identifiers cannot establish a useful ML holdout.

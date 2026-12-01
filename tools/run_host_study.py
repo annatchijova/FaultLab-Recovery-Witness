@@ -20,10 +20,14 @@ LABELS = {
 }
 
 
+def _create_private_directory(path):
+    path.mkdir(mode=0o700)
+
+
 def run(args, stage):
     validate_request(args.case_id, tuple(args.mechanic_observation))
     attempt = uuid4().hex
-    (stage / "private").mkdir()
+    _create_private_directory(stage / "private")
     expected = []
     predictions = []
     for index, scenario in enumerate(("power_drop", "message_loss", "recovery_incomplete"), 1):
@@ -66,11 +70,11 @@ def main():
     parser.add_argument("--output", type=Path, required=True, help="New study directory")
     args = parser.parse_args()
     args.output.parent.mkdir(parents=True, exist_ok=True)
-    args.output.mkdir()
+    _create_private_directory(args.output)
     try:
         with tempfile.TemporaryDirectory(dir=args.output) as temporary:
             stage = Path(temporary) / "study"
-            stage.mkdir()
+            _create_private_directory(stage)
             passed = run(args, stage)
             stage.rename(args.output / "study")
     except BaseException:
