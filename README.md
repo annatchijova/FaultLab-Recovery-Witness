@@ -313,9 +313,10 @@ ECU/
 └── .venv/        # local development environment, ignored by Git
 ```
 
-The next design question is the exact Level 1 case: its actors, evidence
-contract, investigation cycle, and proof that a requested experiment is
-actually discriminating.
+The next evidence steps are a de-identified mechanic intake trial for input
+fidelity and a QNX 8.0 rerun of the current native bench revision, followed by
+a host/QNX event-contract comparison. Neither step by itself establishes a
+real-vehicle diagnosis.
 
 The first adversarial review of the host slice, including reproduced pre-fix
 failures and their remediations, is documented in
