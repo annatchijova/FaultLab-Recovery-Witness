@@ -30,16 +30,13 @@ reports. Optional OpenAI features can draft mechanic answers or narrate a sealed
 case; they do not make the vehicle decision.
 
 The QNX 8 SDK is installed in the SIFT VM. `docs/qnx-environment.md` records
-cross-compilation for x86-64 and AArch64 plus x86-64 QEMU smoke checks against an
-earlier source snapshot. The repository source has changed since that snapshot,
-so the current revision still needs QNX verification. The AArch64 runtime image
-is blocked by a missing startup binary, and host/QNX parity is not established.
+cross-compilation for x86-64 and AArch64 plus x86-64 QEMU smoke checks,
+reverified against the current source revision. The AArch64 runtime image is
+blocked by a missing startup binary, and host/QNX parity is not established.
 Real-vehicle diagnosis, a general AI investigator, and the final demonstration
 format remain open.
 
-The current research basis is in
-[`docs/investigacion-inicial.md`](docs/investigacion-inicial.md). The proposed
-construction sequence is in
+The proposed construction sequence is in
 [`docs/preliminary-levels.md`](docs/preliminary-levels.md). The earlier,
 more ambitious recovery-auditor proposal is preserved as a deferred direction
 in [`docs/deferred-real-vehicle-proposal.md`](docs/deferred-real-vehicle-proposal.md).
@@ -106,11 +103,10 @@ behavior, or a commercial ECU. Validated hardware or models would be required
 for those claims.
 
 The SDK installation and QNX smoke evidence are recorded in
-[`docs/qnx-environment.md`](docs/qnx-environment.md). Those checks used a copied
-source snapshot that differs from the current repository source; rerun them
-before claiming QNX support for the current revision. The AArch64 binary
-cross-compiled, but its runtime image could not be built because the required
-`startup-qemu-virt` binary was unavailable.
+[`docs/qnx-environment.md`](docs/qnx-environment.md), reverified against the
+current repository source. The AArch64 binary cross-compiled, but its runtime
+image could not be built because the required `startup-qemu-virt` binary was
+unavailable.
 
 The proposed implementation split is:
 
@@ -277,10 +273,10 @@ The case seal and event chain are unkeyed hashes. They support integrity checks
 over the received bytes, but do not authenticate a producer or provide a
 trusted cross-run custody record. Two-file publication is ordered and
 collision-safe, but a process or system interruption can leave an orphan
-oracle. The QNX smoke checks in the environment record used an earlier source
-snapshot; the current native source has not been rerun on QNX. The host/QNX
-outputs have not been compared byte-for-byte, and the AArch64 runtime image is
-unavailable. These limits are described in
+oracle. The QNX smoke checks have been reverified against the current native
+source revision (see [docs/qnx-environment.md](docs/qnx-environment.md)), but
+the host/QNX outputs have not been compared byte-for-byte, and the AArch64
+runtime image is unavailable. These limits are described in
 [host artifact custody](docs/host-artifact-custody.md) and the
 [host recorder sample contract](docs/host-recorder-sample.md).
 
@@ -314,9 +310,8 @@ ECU/
 ```
 
 The next evidence steps are a de-identified mechanic intake trial for input
-fidelity and a QNX 8.0 rerun of the current native bench revision, followed by
-a host/QNX event-contract comparison. Neither step by itself establishes a
-real-vehicle diagnosis.
+fidelity and a host/QNX event-contract comparison. Neither step by itself
+establishes a real-vehicle diagnosis.
 
 The first adversarial review of the host slice, including reproduced pre-fix
 failures and their remediations, is documented in
