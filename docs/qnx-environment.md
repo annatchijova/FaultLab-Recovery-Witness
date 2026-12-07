@@ -1,13 +1,100 @@
 # QNX 8 Environment Record
 
-**Status:** SDK installed; x86-64 QEMU smoke checks passed; AArch64 runtime image blocked by a missing startup binary.
-**Recorded:** 2026-11-30
+**Status:** SDK installed; x86-64 QEMU smoke checks passed at two source
+revisions (2026-11-30 and 2026-12-07, see below); AArch64 runtime image still
+blocked by a missing startup binary.
+**Recorded:** 2026-11-30; reverified against the current source revision on
+2026-12-07.
 
 This note records the QNX setup, cross-compilation, and first target-runtime
 smoke checks for the Recovery Witness native bench. The SIFT VM runs Ubuntu and
 contains the QNX Software Development Platform (SDP); an x86-64 QNX 8 image
 was generated and booted under QEMU. The results below distinguish those smoke
 checks from full backend conformance.
+
+## 2026-12-07 reverification against the current source revision
+
+The 2026-11-30 run below recorded source SHA-256 `28b3f2fb...`. The repository
+source changed the same day in a later commit
+(`0b66011`, "security: mitigate quarantined red-team findings", part of the
+symlink-safe `O_EXCL` write hardening), replacing a portable `std::ofstream`
+write in `write_oracle()` with raw `::open`/`::write`/`::close`/`::unlink`
+calls. That change was never re-verified on QNX. This section closes that gap
+against `src/ecu_bench.cpp` as it stood before this section's fix
+(SHA-256 `3a14b662027bf55c7704312ad757b5653dd84ff678af55b441f1539f76332e41`).
+
+**Compile failure found and fixed.** That revision failed to cross-compile
+with the exact 2026-11-30 command (`q++ -Vgcc_ntox86_64_gpp -std=c++17 -Wall
+-Wextra -Wpedantic -Werror`): QNX's `<unistd.h>` hides the `fork()` prototype
+under strict ISO C++17 (`__STRICT_ANSI__`), which breaks its own
+`<sys/process.h>` (`vfork()` calls `fork()` without a visible declaration).
+This is a QNX header interaction exposed by the new raw POSIX calls, not a bug
+in the hardening commit itself.
+
+`-std=gnu++17` (GNU extensions on) compiles cleanly but conflicts with this
+project's `CMAKE_CXX_EXTENSIONS OFF` policy. `-D_QNX_SOURCE` (QNX's own
+documented macro for exposing POSIX extensions under strict ANSI mode) is the
+fix kept, but only works defined before the *first* transitive inclusion of
+`<unistd.h>` — `<filesystem>`, already first in this file, drags it in before
+the macro would have taken effect if placed next to the other POSIX includes.
+`src/ecu_bench.cpp` now opens with:
+
+```cpp
+#ifdef __QNX__
+#define _QNX_SOURCE
+#endif
+
+#include <filesystem>
+...
+```
+
+so the fix travels with the source and no out-of-band compiler flag has to be
+remembered on a future QNX build. Current source SHA-256:
+`60519d5cb97ab9a82b36da1c9d0b77cb71afc4ff6abae97dbca62f0c3d4c2d3b`.
+
+**QEMU image recovery.** The VM's root filesystem was separately found
+corrupted (unrelated to this source change; fixed with a manual `fsck -y`
+during this session) and the retained image's `output/disk-qemu.vmdk`
+descriptor was left as 512 bytes of blank content after that disk damage, so
+QEMU could no longer parse it. The underlying raw disk
+(`output/disk-qemu`, a valid DOS/MBR image) was intact; booting now requires
+pointing at it directly with an explicit format:
+
+```sh
+-drive file=output/disk-qemu,if=ide,id=drv0,format=raw
+```
+
+The host bridge `br0` also did not survive the VM reboot and was recreated
+with `brctl addbr br0 && ip addr add 172.31.1.1/24 dev br0 && ip link set br0
+up` before relaunching QEMU. The guest network interface is named `vtnet0`
+(the 2026-11-30 note below says `vtnic0`; that name does not exist on this
+guest, and the correct interface was found at this session).
+
+**Results at the current revision**, from a target run with case ID
+`qnx-smoke-20261207` (all exit statuses observed on the QNX serial console):
+
+| Check | Exit status |
+| --- | --- |
+| `--help` | 0 |
+| `power_drop` | 0 |
+| `message_loss` | 0 |
+| `recovery_incomplete` | 0 |
+| `nominal_exchange` | 0 |
+| `partial_capture` | 0 |
+| `divergent_trace` | 0 |
+| invalid case-id rejection | 1, with the expected stderr message |
+
+The fetched guest binary's SHA-256
+(`b9dcd39b207a28d55cf4e85b05344cd7bc3f1f510e4c10e393f03b093c3e1cde`) was
+recorded on the host immediately after compilation, before transfer. It was
+compiled once from the pre-fix source with the external `-D_QNX_SOURCE` flag
+to confirm the diagnosis, then independently reproduced byte-for-byte from the
+final source with the fix moved into the file and no external flag — the same
+artifact either way, now tied to the committed, self-contained source above.
+This reverification used the same manual QEMU/curl smoke procedure as
+2026-11-30, documented below; it was not compared byte-for-byte with host
+fixture output, and the same unresolved items in "What remains unverified"
+still apply.
 
 ## VM and SDK
 

@@ -1,3 +1,13 @@
+#ifdef __QNX__
+// Must precede every other include: QNX's <unistd.h> hides fork(), which its
+// own <sys/process.h> calls from vfork(), under strict ISO C++
+// (-std=c++17 without GNU extensions). <filesystem> below already drags in
+// <unistd.h> transitively, so this feature-test macro only works defined
+// ahead of it. Restores POSIX visibility without relaxing -std=c++17 to
+// -std=gnu++17.
+#define _QNX_SOURCE
+#endif
+
 #include <filesystem>
 #include <fstream>
 #include <iostream>
