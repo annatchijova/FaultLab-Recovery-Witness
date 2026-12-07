@@ -144,10 +144,10 @@ function render({payload, sha256, verification, derived_bench_assessment: derive
 
   setText("source", source);
   setText("case-id", payload.case_id);
-  setText("integrity-badge", verification.valid ? "Integrity checks passed" : "Evidence warning");
+  setText("integrity-badge", verification.valid ? "Integridad verificada" : "Advertencia de evidencia");
   byId("integrity-badge").classList.toggle("warn", !verification.valid);
-  setText("seal", verification.case_seal_ok ? "Verified" : "Failed");
-  setText("chain", verification.event_linkage_ok && verification.event_integrity_ok ? "Verified" : "Unavailable");
+  setText("seal", verification.case_seal_ok ? "Verificado" : "Falló");
+  setText("chain", verification.event_linkage_ok && verification.event_integrity_ok ? "Verificada" : "No disponible");
   setText("event-count", verification.bench_event_count);
   const result = benchResult(assessment, verification);
   setText("lab-result", result);
@@ -160,29 +160,29 @@ function render({payload, sha256, verification, derived_bench_assessment: derive
   setText("scope", payload.decision_scope);
   setText("next", payload.next_observation);
   setText("assessment", hypothesisCatalogueMatches === false
-    ? "Hypothesis descriptions in this case differ from the fixed reference catalogue."
-    : assessment?.scope || "Predictions recorded in the case");
+    ? "Las descripciones de hipótesis de este caso difieren del catálogo de referencia."
+    : assessment?.scope || "Predicciones registradas en el caso");
   const probe = assessment?.next_bench_probe;
   const probeStatus = byId("bench-plan-status");
   const probeRequest = byId("bench-plan-request");
   const predictions = byId("bench-plan-predictions");
   const mismatch = assessmentMatchesEvents === false
-    ? "The stored assessment differed; showing the recomputed result. " : "";
+    ? "La evaluación guardada era distinta; se muestra el resultado recalculado. " : "";
   const catalogueWarning = hypothesisCatalogueMatches === false
-    ? "Stored hypothesis descriptions differ from the fixed reference catalogue. " : "";
+    ? "Las descripciones guardadas difieren del catálogo de referencia. " : "";
   const warningPrefix = `${catalogueWarning}${mismatch}`;
   const integrity = verification.valid ? ""
-    : "The event chain is unavailable; this is recomputed from recorded data only. ";
+    : "La cadena de eventos no está disponible; esto se recalculó solo con los datos registrados. ";
   predictions.replaceChildren();
   if (!assessment) {
-    setText("bench-plan-status", `${warningPrefix}This assessment cannot be recomputed from the available public event fields.`);
+    setText("bench-plan-status", `${warningPrefix}No se puede recalcular esta evaluación con los campos públicos disponibles.`);
     probeRequest.hidden = true;
   } else if (!verification.case_seal_ok || !verification.case_schema_ok) {
-    setText("bench-plan-status", "Unavailable because the case seal or schema did not pass verification.");
+    setText("bench-plan-status", "No disponible porque el sello o el esquema del caso no pasó la verificación.");
     probeRequest.hidden = true;
   } else if (verification.bench_event_count === 0) {
-    setText("bench-plan-status", `${warningPrefix}No host trace is recorded for this case.` +
-      (probe ? ` The next distinguishing event is simulated sequence ${probe.sequence}.` : ""));
+    setText("bench-plan-status", `${warningPrefix}Este caso no tiene una traza del host registrada.` +
+      (probe ? ` El próximo evento diferenciador es la secuencia simulada ${probe.sequence}.` : ""));
     setText("bench-plan-request", `${assessment.requested_experiment} ${assessment.reason}`);
     probeRequest.hidden = false;
     if (probe) {
@@ -195,10 +195,10 @@ function render({payload, sha256, verification, derived_bench_assessment: derive
       }));
     }
   } else if (!verification.valid) {
-    setText("bench-plan-status", `${warningPrefix}${integrity}The host event integrity checks did not pass.`);
+    setText("bench-plan-status", `${warningPrefix}${integrity}La integridad de los eventos del host no pasó la verificación.`);
     probeRequest.hidden = true;
   } else if (probe) {
-    setText("bench-plan-status", `${warningPrefix}${integrity}The next discriminating event is simulated sequence ${probe.sequence}.`);
+    setText("bench-plan-status", `${warningPrefix}${integrity}El próximo evento diferenciador es la secuencia simulada ${probe.sequence}.`);
     setText("bench-plan-request", `${assessment.requested_experiment} ${assessment.reason}`);
     probeRequest.hidden = false;
     const hypothesesById = new Map(payload.hypotheses.map(item => [item.id, item]));
@@ -209,13 +209,13 @@ function render({payload, sha256, verification, derived_bench_assessment: derive
       return element("li", `${description}: ${readableName(eventType)}`);
     }));
   } else if (assessment.matched_hypothesis) {
-    setText("bench-plan-status", `${warningPrefix}The recomputed complete simulated signature matches ${assessment.matched_hypothesis}; no further event was requested.`);
+    setText("bench-plan-status", `${warningPrefix}La firma simulada completa coincide con ${assessment.matched_hypothesis}; no se pidió otro evento.`);
     probeRequest.hidden = true;
   } else if (assessment.candidate_prefixes.length === 0) {
-    setText("bench-plan-status", `${warningPrefix}The recorded trace fits none of the current reference signatures; this assessment selected no next probe.`);
+    setText("bench-plan-status", `${warningPrefix}La traza no coincide con las firmas de referencia; no se seleccionó otra prueba.`);
     probeRequest.hidden = true;
   } else {
-    setText("bench-plan-status", `${warningPrefix}The recomputed assessment has no additional discriminating event at this capture prefix.`);
+    setText("bench-plan-status", `${warningPrefix}La evaluación recalculada no tiene otro evento diferenciador para este prefijo.`);
     setText("bench-plan-request", `${assessment.requested_experiment} ${assessment.reason}`);
     probeRequest.hidden = false;
   }
@@ -241,7 +241,7 @@ function render({payload, sha256, verification, derived_bench_assessment: derive
     const row = element("li", undefined, event.sequence === pivotalSequence ? "pivotal" : "");
     const copy = element("div");
     const detail = element("details");
-    detail.append(element("summary", "Event details"), element("code", event.event_type));
+    detail.append(element("summary", "Detalles del evento"), element("code", event.event_type));
     if (event.event_hash) detail.append(element("code", event.event_hash));
     copy.append(element("strong", readableName(event.event_type)), detail);
     row.append(element("span", String(event.sequence).padStart(2, "0"), "event-index"), copy);
@@ -260,9 +260,9 @@ function render({payload, sha256, verification, derived_bench_assessment: derive
   byId("followup-clue").value = "";
   byId("followup-submit").disabled = true;
   setText("followup-status", followups.length >= followupRoundLimit
-    ? "The follow-up round limit has been reached."
-    : followups.length ? "Previous mechanic-reported follow-ups are preserved below."
-      : "The compatibility update is limited to the fixed reference catalogue.");
+    ? "Se alcanzó el límite de rondas de seguimiento."
+    : followups.length ? "Los seguimientos anteriores del mecánico se conservan abajo."
+      : "La actualización de compatibilidad se limita al catálogo de referencia.");
   byId("empty").hidden = true;
   byId("case").hidden = false;
   byId("case-id").focus();
@@ -272,19 +272,19 @@ async function openCase(getFile, source, trigger) {
   if (busy) return;
   setBusy(true);
   let opened = false;
-  status("Checking case integrity…");
+  status("Comprobando la integridad del caso…");
   try {
     const file = await getFile();
-    if (file.size > 1024 * 1024) throw new Error("Select a case file of 1 MiB or smaller.");
+    if (file.size > 1024 * 1024) throw new Error("Elegí un archivo de caso de 1 MiB o menos.");
     const response = await request("/api/review", file);
     const view = await response.json();
     render(view, source);
     currentFile = file;
     opened = true;
-    status(view.verification.valid ? "Case opened." : "Case opened with evidence limitations.");
+    status(view.verification.valid ? "Caso abierto." : "Caso abierto con limitaciones de evidencia.");
   } catch (error) {
-    const message = error.name === "TimeoutError" ? "The case review timed out." : error.message;
-    status(currentFile ? message + " The previous case is still open." : message, true);
+    const message = error.name === "TimeoutError" ? "La revisión del caso agotó el tiempo." : error.message;
+    status(currentFile ? message + " El caso anterior sigue abierto." : message, true);
   } finally {
     setBusy(false);
     if (!opened) trigger.focus();
@@ -305,13 +305,13 @@ byId("demo").addEventListener("click", () => {
 byId("pdf").addEventListener("click", async () => {
   if (busy || !currentFile) return;
   setBusy(true);
-  status("Preparing the PDF…");
+  status("Preparando el PDF…");
   try {
     const response = await request("/api/pdf", currentFile);
     saveFile(await response.blob(), "case-report.pdf");
-    status("PDF generated.");
+    status("PDF generado.");
   } catch (error) {
-    status(error.name === "TimeoutError" ? "PDF generation timed out." : error.message, true);
+    status(error.name === "TimeoutError" ? "La generación del PDF agotó el tiempo." : error.message, true);
   } finally {
     setBusy(false);
     byId("pdf").focus();
@@ -338,7 +338,7 @@ byId("followup-clue").addEventListener("change", () => {
 byId("followup-submit").addEventListener("click", async () => {
   if (busy || !currentFile || !byId("followup-clue").value) return;
   setBusy(true);
-  setText("followup-status", "Sealing the mechanic-reported follow-up…");
+  setText("followup-status", "Sellando el seguimiento reportado por el mecánico…");
   try {
     const parent = JSON.parse(await currentFile.text());
     const response = await request("/api/followup", JSON.stringify({
@@ -348,11 +348,11 @@ byId("followup-submit").addEventListener("click", async () => {
     const view = await (await request("/api/review", file)).json();
     render(view, "MECHANIC FOLLOW-UP · REPORTED OBSERVATION");
     currentFile = file;
-    status(view.verification.valid ? "Follow-up sealed and case updated." :
-      "Follow-up sealed with evidence limitations.");
+    status(view.verification.valid ? "Seguimiento sellado y caso actualizado." :
+      "Seguimiento sellado con limitaciones de evidencia.");
   } catch (error) {
     setText("followup-status", error.name === "TimeoutError"
-      ? "The follow-up timed out. The previous case remains open."
+      ? "El seguimiento agotó el tiempo. El caso anterior sigue abierto."
       : error.message);
   } finally {
     setBusy(false);
@@ -373,17 +373,17 @@ function fillIntake(values) {
 
 function intakeStage(mode) {
   const review = mode !== null;
-  setText("intake-step", review ? "2 / 2 · MECHANIC RECORD" : "1 / 2 · WORKSHOP INTAKE");
-  setText("intake-title", review ? "Review the mechanic record" : "What did you observe?");
+  setText("intake-step", review ? "2 / 2 · REGISTRO DEL MECÁNICO" : "1 / 2 · DATOS DEL TALLER");
+  setText("intake-title", review ? "Revisá el registro del mecánico" : "¿Qué observaste?");
   setText("intake-help", review
-    ? "Check the draft against what you observed. Edit any detail before confirming."
-    : "Describe what you saw. Leave unknown details blank.");
-  setText("intake-primary", review ? "Confirm and evaluate" : "Prepare local draft");
+    ? "Compará el borrador con lo que observaste. Editá cualquier detalle antes de confirmar."
+    : "Describí lo que viste. Dejá en blanco lo que no sepas.");
+  setText("intake-primary", review ? "Confirmar y evaluar" : "Preparar borrador local");
   byId("intake-confirm").hidden = !review;
   byId("intake-back").hidden = !review;
   byId("intake-sample").hidden = review;
   byId("intake-ai").hidden = review || !aiAvailable;
-  intakeStatus(review ? (mode === "openai" ? "OpenAI draft ready for review." : "Local draft ready for review.") : "");
+  intakeStatus(review ? (mode === "openai" ? "Borrador de OpenAI listo para revisar." : "Borrador local listo para revisar.") : "");
   byId("intake-title").focus();
 }
 
@@ -396,26 +396,26 @@ byId("intake-back").addEventListener("click", () => {
 function loadSampleAnswers(scenario = "") {
   byId("intake-title").focus();
   if (originalAnswers !== null) {
-    intakeStatus("Finish reviewing the current draft before loading a preset.", true);
+    intakeStatus("Terminá de revisar el borrador actual antes de cargar un preset.", true);
     return;
   }
   const form = byId("intake-form");
   if ([...new FormData(form).values()].some(value => value.trim())) {
-    intakeStatus("Sample answers are available when the questionnaire is empty.", true);
+    intakeStatus("Las respuestas de ejemplo están disponibles cuando el cuestionario está vacío.", true);
     return;
   }
   fillIntake({
-    symptom: "The scan tool briefly lost communication with the control module.",
-    conditions: "Ignition on during a diagnostic scan.",
+    symptom: "El escáner perdió brevemente la comunicación con el módulo de control.",
+    conditions: "Contacto puesto durante un escaneo de diagnóstico.",
     dtcs: "U0100",
     scanner: scenario === "message_loss"
-      ? "The first request timed out. I could not tell whether the module had reset."
-      : "The module responded again after a second request.",
+      ? "La primera solicitud agotó el tiempo. No pude saber si el módulo se reinició."
+      : "El módulo volvió a responder después de la segunda solicitud.",
   });
   if (scenario) byId("intake-scenario").value = scenario;
   intakeStatus(scenario
-    ? "Case 2 answers loaded. Prepare the draft and confirm to see what the trace reveals."
-    : "Training answers loaded. Edit them or prepare a draft.");
+    ? "Se cargaron las respuestas del caso 2. Prepará el borrador y confirmalo para ver qué revela la traza."
+    : "Se cargaron respuestas de práctica. Editalas o prepará un borrador.");
 }
 
 byId("intake-sample").addEventListener("click", () => loadSampleAnswers());
@@ -430,16 +430,16 @@ byId("intake-form").addEventListener("submit", async event => {
     ? {confirmed: fields, scenario: byId("intake-scenario").value}
     : {answers: fields, mode};
   setBusy(true);
-  intakeStatus(reviewing ? "Evaluating the confirmed record…" : "Preparing your draft…");
+  intakeStatus(reviewing ? "Evaluando el registro confirmado…" : "Preparando tu borrador…");
   try {
     const response = await request(reviewing ? "/api/evaluate" : "/api/draft", JSON.stringify(body));
     if (reviewing) {
       const file = await response.blob();
       const view = await (await request("/api/review", file)).json();
-      render(view, body.scenario ? "WORKSHOP INTAKE · SIMULATED HOST" : "WORKSHOP INTAKE");
+      render(view, body.scenario ? "DATOS DEL TALLER · HOST SIMULADO" : "DATOS DEL TALLER");
       currentFile = file;
-      intakeStatus("Evaluation complete. You can save the sealed case or download its PDF.");
-      status(view.verification.valid ? "Case opened." : "Case opened with evidence limitations.");
+      intakeStatus("Evaluación completa. Podés guardar el caso sellado o descargar su PDF.");
+      status(view.verification.valid ? "Caso abierto." : "Caso abierto con limitaciones de evidencia.");
     } else {
       const {draft} = await response.json();
       fillIntake(draft);
@@ -447,7 +447,7 @@ byId("intake-form").addEventListener("submit", async event => {
       intakeStage(mode);
     }
   } catch (error) {
-    intakeStatus(error.name === "TimeoutError" ? "This step timed out. You can retry." : error.message, true);
+    intakeStatus(error.name === "TimeoutError" ? "Este paso agotó el tiempo. Podés reintentarlo." : error.message, true);
   } finally {
     setBusy(false);
   }
@@ -464,7 +464,7 @@ function showJudgeQuestions(demos) {
   for (const {question, scenario, action, intake} of judgeQuestions) {
     if (scenario && !demos.includes(scenario)) continue;
     const row = element("li");
-    const button = element("button", action || "Open " + scenarioNames[scenario].toLowerCase());
+    const button = element("button", action || "Abrir " + scenarioNames[scenario].toLowerCase());
     button.type = "button";
     button.disabled = busy;
     button.addEventListener("click", () => {
@@ -485,7 +485,7 @@ async function discoverDemos() {
     aiAvailable = openai;
     followupDefinitions = followups;
     followupRoundLimit = roundLimit;
-    const emptyFollowup = element("option", "Choose a clue");
+    const emptyFollowup = element("option", "Elegir una pista");
     emptyFollowup.value = "";
     byId("followup-clue").replaceChildren(
       emptyFollowup,
@@ -501,15 +501,15 @@ async function discoverDemos() {
       option.value = name;
       byId("scenario").append(option);
       const evaluationOption = option.cloneNode(true);
-      evaluationOption.textContent = "Simulated: " + option.textContent;
+      evaluationOption.textContent = "Simulado: " + option.textContent;
       byId("intake-scenario").append(evaluationOption);
     }
     byId("demos").hidden = false;
     if (!busy && !currentFile && !byId("status").textContent) {
-      status(`${demos.length} simulated host scenarios available.`);
+      status(`Hay ${demos.length} escenarios simulados del host disponibles.`);
     }
   } catch {
-    if (!busy && !currentFile) status("Host demos are unavailable. You can still open a case JSON file.");
+    if (!busy && !currentFile) status("Los escenarios del host no están disponibles. Igual podés abrir un caso JSON.");
   }
 }
 
