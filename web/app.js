@@ -3,21 +3,21 @@
 const byId = id => document.getElementById(id);
 const setText = (id, value) => { byId(id).textContent = value; };
 const scenarioNames = {
-  power_drop: "Module power drop",
-  message_loss: "Transport message loss",
-  recovery_incomplete: "Incomplete recovery",
-  nominal_exchange: "Nominal exchange",
-  partial_capture: "Partial capture",
-  divergent_trace: "Divergent trace",
+  power_drop: "Caída de alimentación del módulo",
+  message_loss: "Pérdida de mensajes de transporte",
+  recovery_incomplete: "Recuperación incompleta",
+  nominal_exchange: "Intercambio normal",
+  partial_capture: "Captura parcial",
+  divergent_trace: "Traza divergente",
 };
 const judgeQuestions = [
-  {question: "Can a mechanic submit a case by answering questions?", action: "Try workshop intake"},
-  {question: "What does a normal diagnostic exchange look like?", scenario: "nominal_exchange"},
-  {question: "Which events show that the module restarted?", scenario: "power_drop"},
-  {question: "Can communication recover without a recorded restart?", scenario: "message_loss", action: "Try case 2 with preset answers", intake: true},
-  {question: "Can recovery start while the module stays unready?", scenario: "recovery_incomplete"},
-  {question: "What can we conclude if the recording stops after a timeout?", scenario: "partial_capture"},
-  {question: "What happens when the trace fits none of the reference signatures?", scenario: "divergent_trace"},
+  {question: "¿Puede un mecánico cargar un caso respondiendo preguntas?", action: "Probar datos del taller"},
+  {question: "¿Cómo se ve un intercambio normal?", scenario: "nominal_exchange"},
+  {question: "¿Qué eventos muestran que el módulo reinició?", scenario: "power_drop"},
+  {question: "¿Puede volver la comunicación sin un reinicio registrado?", scenario: "message_loss", action: "Probar caso 2", intake: true},
+  {question: "¿Puede empezar la recuperación mientras el módulo sigue sin estar listo?", scenario: "recovery_incomplete"},
+  {question: "¿Qué podemos decir si la grabación termina por timeout?", scenario: "partial_capture"},
+  {question: "¿Qué pasa si la traza no coincide con ninguna firma?", scenario: "divergent_trace"},
 ];
 let currentFile = null;
 let busy = false;
@@ -71,7 +71,7 @@ function renderRecord(record, observations) {
   list.hidden = observations.length === 0;
   const fields = byId("record");
   fields.replaceChildren();
-  if (!record && !observations.length) fields.append(element("p", "No mechanic observations recorded."));
+  if (!record && !observations.length) fields.append(element("p", "No hay observaciones del mecánico."));
   if (!record) return;
   const details = element("dl", undefined, "record");
   function add(label, value, format = "dd") {
@@ -80,27 +80,27 @@ function renderRecord(record, observations) {
     else definition.textContent = value;
     details.append(element("dt", label), definition);
   }
-  add("Reported DTCs", record.dtcs.join(", ") || "None reported");
-  if (record.scanner_report) add("Scanner report", record.scanner_report);
-  if (record.freeze_frame) add("Freeze frame", record.freeze_frame, "pre");
+  add("Códigos reportados", record.dtcs.join(", ") || "Ninguno");
+  if (record.scanner_report) add("Informe del escáner", record.scanner_report);
+  if (record.freeze_frame) add("Instantánea", record.freeze_frame, "pre");
   for (const item of record.measurements) add(item.name, [item.value, item.unit].filter(Boolean).join(" "));
-  for (const item of record.history) add("History", item);
+  for (const item of record.history) add("Historial", item);
   fields.append(details);
 }
 
 function benchResult(assessment, verification) {
-  if (verification.bench_event_count === 0) return "No trace";
-  if (!verification.valid || !assessment) return "Unavailable";
+  if (verification.bench_event_count === 0) return "Sin traza";
+  if (!verification.valid || !assessment) return "No disponible";
   const results = {
-    H0: "Nominal exchange", H1: "Module restarted", H2: "Transport recovered",
-    H3: "Module still not ready",
+    H0: "Intercambio normal", H1: "Módulo reiniciado", H2: "Transporte recuperado",
+    H3: "Módulo todavía no listo",
   };
   if (Object.hasOwn(results, assessment.matched_hypothesis)) {
     return results[assessment.matched_hypothesis];
   }
-  if (assessment.candidate_prefixes?.length) return "Incomplete trace";
-  if (Array.isArray(assessment.candidate_prefixes)) return "Outside catalogue";
-  return "Unresolved";
+  if (assessment.candidate_prefixes?.length) return "Traza incompleta";
+  if (Array.isArray(assessment.candidate_prefixes)) return "Fuera del catálogo";
+  return "Sin resolver";
 }
 
 function renderFinding(assessment, events, match, result) {
@@ -121,11 +121,11 @@ function renderFinding(assessment, events, match, result) {
     const preceding = events[step.sequence - 2];
     const recoveredWithoutRestart = observed.event_type === "transport_recovered" &&
       events.every(event => event.event_type !== "module_restart");
-    setText("finding-title", recoveredWithoutRestart ? "Communication recovered with no restart recorded" : result);
+    setText("finding-title", recoveredWithoutRestart ? "La comunicación volvió sin un reinicio registrado" : result);
     setText("finding-context", preceding
       ? `After “${readableName(preceding.event_type)}”, ${[match, ...alternatives.map(([id]) => id)].join(" and ")} were still possible. The next event separated their predictions.`
-      : "The observed event separated the recorded predictions.");
-    setText("finding-step", `Observed at event ${step.sequence} · supports ${match}`);
+      : "El evento observado separó las predicciones registradas.");
+    setText("finding-step", `Observado en el evento ${step.sequence} · respalda ${match}`);
     setText("finding-observed", readableName(observed.event_type));
     byId("finding-alternatives").replaceChildren(...alternatives.map(([id, prediction]) =>
       element("li", `${id} · ${readableName(prediction)}`)));
