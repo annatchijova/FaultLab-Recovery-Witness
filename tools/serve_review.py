@@ -6,6 +6,7 @@ import os
 import subprocess
 import sys
 import tempfile
+import time
 from threading import BoundedSemaphore, Lock
 from http.server import BaseHTTPRequestHandler, ThreadingHTTPServer
 from pathlib import Path
@@ -28,6 +29,7 @@ MAX_HOST_EVALUATIONS = 10
 MAX_CONCURRENT_HOST_EVALUATIONS = 1
 MAX_HTTP_WORKERS = 8
 MAX_FOLLOWUP_BODY_BYTES = MAX_CASE_FILE_BYTES + 4_096
+MAX_BODY_RECEIVE_SECONDS = 30
 SCENARIOS = ("power_drop", "message_loss", "recovery_incomplete",
              "nominal_exchange", "partial_capture", "divergent_trace")
 ASSETS = {
@@ -141,6 +143,25 @@ class Workspace(BaseHTTPRequestHandler):
     def json(self, status, data):
         self.respond(status, json.dumps(data, ensure_ascii=True).encode(), "application/json")
 
+    def read_body_with_deadline(self, length):
+        """Read a bounded request body with both idle and absolute deadlines."""
+        deadline = time.monotonic() + MAX_BODY_RECEIVE_SECONDS
+        chunks = []
+        remaining = length
+        while remaining:
+            seconds_left = deadline - time.monotonic()
+            if seconds_left <= 0:
+                raise TimeoutError("request body deadline exceeded")
+            connection = getattr(self, "connection", None)
+            if connection is not None:
+                connection.settimeout(min(10, seconds_left))
+            chunk = self.rfile.read(min(8192, remaining))
+            if not chunk:
+                break
+            chunks.append(chunk)
+            remaining -= len(chunk)
+        return b"".join(chunks)
+
     def allowed_host(self):
         if self.headers.get("Host") == f"127.0.0.1:{self.server.server_port}":
             return True
@@ -197,9 +218,9 @@ class Workspace(BaseHTTPRequestHandler):
             self.json(413, {"error": "Select a case file of 1 MiB or smaller."})
             return
         try:
-            data = self.rfile.read(length)
+            data = self.read_body_with_deadline(length)
         except TimeoutError:
-            self.json(408, {"error": "Timed out while receiving the case."})
+            self.json(408, {"error": "Timed out while receiving the case body."})
             return
         if len(data) != length:
             self.json(400, {"error": "The case file was incomplete."})

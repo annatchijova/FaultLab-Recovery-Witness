@@ -3,12 +3,14 @@
 from pathlib import Path
 import socketserver
 import sys
+from io import BytesIO
 from threading import BoundedSemaphore
 import unittest
 from unittest.mock import Mock, patch
 
 sys.path.insert(0, str(Path(__file__).resolve().parents[1] / "tools"))
-from serve_review import BoundedThreadingHTTPServer, MAX_HTTP_WORKERS
+from serve_review import (BoundedThreadingHTTPServer, MAX_BODY_RECEIVE_SECONDS,
+                          MAX_HTTP_WORKERS, Workspace)
 
 
 class BoundedHTTPServerTests(unittest.TestCase):
@@ -61,6 +63,24 @@ class BoundedHTTPServerTests(unittest.TestCase):
 
         self.server.shutdown_request.assert_called_once_with(request)
         self.assertTrue(self.server._worker_slots.acquire(blocking=False))
+
+    def test_body_reader_rejects_absolute_deadline(self):
+        handler = Workspace.__new__(Workspace)
+        handler.rfile = BytesIO(b"x" * 16)
+        handler.connection = Mock()
+        times = iter((100.0, 100.0, 100.0 + MAX_BODY_RECEIVE_SECONDS + 0.1))
+        original_read = handler.rfile.read
+        handler.rfile.read = lambda size: original_read(1)
+        with patch("serve_review.time.monotonic", side_effect=lambda: next(times)):
+            with self.assertRaisesRegex(TimeoutError, "deadline exceeded"):
+                handler.read_body_with_deadline(16)
+
+    def test_body_reader_returns_complete_body(self):
+        handler = Workspace.__new__(Workspace)
+        handler.rfile = BytesIO(b"complete")
+        handler.connection = Mock()
+        with patch("serve_review.time.monotonic", return_value=100.0):
+            self.assertEqual(handler.read_body_with_deadline(8), b"complete")
 
 
 if __name__ == "__main__":
