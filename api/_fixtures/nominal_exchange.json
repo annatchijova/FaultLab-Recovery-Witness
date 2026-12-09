@@ -1,0 +1,140 @@
+{
+  "canonicalize_version": "canonical-json.v1",
+  "payload": {
+    "bench_assessment": {
+      "candidate_prefixes": [
+        "H0"
+      ],
+      "matched_hypothesis": "H0",
+      "next_bench_probe": null,
+      "reason": "The reference signatures share a request and predict different subsequent events.",
+      "requested_experiment": "Capture an ordered diagnostic exchange through restart, transport recovery or readiness.",
+      "schema_version": "host-signature-assessment.v1",
+      "scope": "Ordered public events from one simulated host fixture",
+      "steps": [
+        {
+          "expected_by_hypothesis": {
+            "H0": "diagnostic_request",
+            "H1": "diagnostic_request",
+            "H2": "diagnostic_request",
+            "H3": "diagnostic_request"
+          },
+          "observed_event": "diagnostic_request",
+          "remaining": [
+            "H0",
+            "H1",
+            "H2",
+            "H3"
+          ],
+          "sequence": 1
+        },
+        {
+          "expected_by_hypothesis": {
+            "H0": "diagnostic_response",
+            "H1": "response_timeout",
+            "H2": "response_timeout",
+            "H3": "persistence_interrupted"
+          },
+          "observed_event": "diagnostic_response",
+          "remaining": [
+            "H0"
+          ],
+          "sequence": 2
+        },
+        {
+          "expected_by_hypothesis": {
+            "H0": "module_ready"
+          },
+          "observed_event": "module_ready",
+          "remaining": [
+            "H0"
+          ],
+          "sequence": 3
+        }
+      ]
+    },
+    "case_id": "HOST-nominal-exchange",
+    "decision": "ABSTAIN",
+    "decision_scope": "The laboratory plan does not establish what happened in the real vehicle.",
+    "hypotheses": [
+      {
+        "id": "H0",
+        "mechanism": "nominal_diagnostic_exchange",
+        "prediction": "A diagnostic response should be followed by a ready-state event."
+      },
+      {
+        "id": "H1",
+        "mechanism": "module_power_drop",
+        "prediction": "A power interruption should be followed by module initialization evidence."
+      },
+      {
+        "id": "H2",
+        "mechanism": "transport_message_loss",
+        "prediction": "Message loss should produce timeouts without module initialization evidence."
+      },
+      {
+        "id": "H3",
+        "mechanism": "incomplete_module_recovery",
+        "prediction": "An interrupted persistent transition may leave recovery evidence without a healthy ready state."
+      }
+    ],
+    "mechanic_record": {
+      "dtcs": [
+        "U0100"
+      ],
+      "epistemic_status": "reported_by_mechanic_not_verified",
+      "freeze_frame": null,
+      "history": [],
+      "measurements": [],
+      "scanner_report": null,
+      "schema_version": "mechanic-record.v1",
+      "source": "mechanic"
+    },
+    "next_observation": "Can a trace from the incident be compared with this nominal exchange?",
+    "observations": [
+      {
+        "source": "mechanic",
+        "text": "Training example: intermittent diagnostic communication."
+      },
+      {
+        "case_id": "HOST-nominal-exchange",
+        "clock_domain": "simulated",
+        "event_hash": "edb76c44a88729e1760a6260e19bca08a35e848a5154c6b8dc88061b0e3d343f",
+        "event_type": "diagnostic_request",
+        "observed": true,
+        "prev_hash": "0000000000000000000000000000000000000000000000000000000000000000",
+        "run_id": "545f06389df04925a6e520581a6181ad",
+        "schema_version": "event.v1",
+        "sequence": 1,
+        "source": "bench"
+      },
+      {
+        "case_id": "HOST-nominal-exchange",
+        "clock_domain": "simulated",
+        "event_hash": "32dcdbbb65687c1cbae50c9b9a1cf7ec6dda03330c3ba1628499dd6eb969f02c",
+        "event_type": "diagnostic_response",
+        "observed": true,
+        "prev_hash": "edb76c44a88729e1760a6260e19bca08a35e848a5154c6b8dc88061b0e3d343f",
+        "run_id": "545f06389df04925a6e520581a6181ad",
+        "schema_version": "event.v1",
+        "sequence": 2,
+        "source": "bench"
+      },
+      {
+        "case_id": "HOST-nominal-exchange",
+        "clock_domain": "simulated",
+        "event_hash": "eb068884447f5d26e1bc97d21541fd6a577fe7e90b0b55d6118f1576ba89aa91",
+        "event_type": "module_ready",
+        "observed": true,
+        "prev_hash": "32dcdbbb65687c1cbae50c9b9a1cf7ec6dda03330c3ba1628499dd6eb969f02c",
+        "run_id": "545f06389df04925a6e520581a6181ad",
+        "schema_version": "event.v1",
+        "sequence": 3,
+        "source": "bench"
+      }
+    ],
+    "schema_version": "case-file.v1"
+  },
+  "schema_version": "sealed-case-file.v1",
+  "sha256": "574fd0f4c3e255919ae0dc9aae1ed0b71aa57dba37625a8f4049f90707da11e5"
+}

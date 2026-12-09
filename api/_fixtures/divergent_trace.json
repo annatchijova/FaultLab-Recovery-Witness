@@ -1,0 +1,138 @@
+{
+  "canonicalize_version": "canonical-json.v1",
+  "payload": {
+    "bench_assessment": {
+      "candidate_prefixes": [],
+      "matched_hypothesis": null,
+      "next_bench_probe": null,
+      "reason": "The reference signatures share a request and predict different subsequent events.",
+      "requested_experiment": "Capture an ordered diagnostic exchange through restart, transport recovery or readiness.",
+      "schema_version": "host-signature-assessment.v1",
+      "scope": "Ordered public events from one simulated host fixture",
+      "steps": [
+        {
+          "expected_by_hypothesis": {
+            "H0": "diagnostic_request",
+            "H1": "diagnostic_request",
+            "H2": "diagnostic_request",
+            "H3": "diagnostic_request"
+          },
+          "observed_event": "diagnostic_request",
+          "remaining": [
+            "H0",
+            "H1",
+            "H2",
+            "H3"
+          ],
+          "sequence": 1
+        },
+        {
+          "expected_by_hypothesis": {
+            "H0": "diagnostic_response",
+            "H1": "response_timeout",
+            "H2": "response_timeout",
+            "H3": "persistence_interrupted"
+          },
+          "observed_event": "response_timeout",
+          "remaining": [
+            "H1",
+            "H2"
+          ],
+          "sequence": 2
+        },
+        {
+          "expected_by_hypothesis": {
+            "H1": "module_restart",
+            "H2": "transport_recovered"
+          },
+          "observed_event": "module_ready",
+          "remaining": [],
+          "sequence": 3
+        }
+      ]
+    },
+    "case_id": "HOST-divergent-trace",
+    "decision": "ABSTAIN",
+    "decision_scope": "The laboratory plan does not establish what happened in the real vehicle.",
+    "hypotheses": [
+      {
+        "id": "H0",
+        "mechanism": "nominal_diagnostic_exchange",
+        "prediction": "A diagnostic response should be followed by a ready-state event."
+      },
+      {
+        "id": "H1",
+        "mechanism": "module_power_drop",
+        "prediction": "A power interruption should be followed by module initialization evidence."
+      },
+      {
+        "id": "H2",
+        "mechanism": "transport_message_loss",
+        "prediction": "Message loss should produce timeouts without module initialization evidence."
+      },
+      {
+        "id": "H3",
+        "mechanism": "incomplete_module_recovery",
+        "prediction": "An interrupted persistent transition may leave recovery evidence without a healthy ready state."
+      }
+    ],
+    "mechanic_record": {
+      "dtcs": [
+        "U0100"
+      ],
+      "epistemic_status": "reported_by_mechanic_not_verified",
+      "freeze_frame": null,
+      "history": [],
+      "measurements": [],
+      "scanner_report": null,
+      "schema_version": "mechanic-record.v1",
+      "source": "mechanic"
+    },
+    "next_observation": "What initialization, communication and readiness records cover the same incident?",
+    "observations": [
+      {
+        "source": "mechanic",
+        "text": "Training example: intermittent diagnostic communication."
+      },
+      {
+        "case_id": "HOST-divergent-trace",
+        "clock_domain": "simulated",
+        "event_hash": "94548c2db7ffaeda65fbb47b11c313f075f93c4261dd227f3288ff5f0d36164d",
+        "event_type": "diagnostic_request",
+        "observed": true,
+        "prev_hash": "0000000000000000000000000000000000000000000000000000000000000000",
+        "run_id": "70d85b6a36154f7ab5ff83448a815719",
+        "schema_version": "event.v1",
+        "sequence": 1,
+        "source": "bench"
+      },
+      {
+        "case_id": "HOST-divergent-trace",
+        "clock_domain": "simulated",
+        "event_hash": "26cc197cab7d3fddb5593aaf5b5737012dcedbf22a7403330721c10dc9c798d7",
+        "event_type": "response_timeout",
+        "observed": true,
+        "prev_hash": "94548c2db7ffaeda65fbb47b11c313f075f93c4261dd227f3288ff5f0d36164d",
+        "run_id": "70d85b6a36154f7ab5ff83448a815719",
+        "schema_version": "event.v1",
+        "sequence": 2,
+        "source": "bench"
+      },
+      {
+        "case_id": "HOST-divergent-trace",
+        "clock_domain": "simulated",
+        "event_hash": "b266f84a71b6158f9e9b01378058e885565a4479a07c1951a4e78b4fadac5efb",
+        "event_type": "module_ready",
+        "observed": true,
+        "prev_hash": "26cc197cab7d3fddb5593aaf5b5737012dcedbf22a7403330721c10dc9c798d7",
+        "run_id": "70d85b6a36154f7ab5ff83448a815719",
+        "schema_version": "event.v1",
+        "sequence": 3,
+        "source": "bench"
+      }
+    ],
+    "schema_version": "case-file.v1"
+  },
+  "schema_version": "sealed-case-file.v1",
+  "sha256": "a70a7afce8340b770661ef2aab4acbba312779ce2416d2354be34a6a1cc668ef"
+}

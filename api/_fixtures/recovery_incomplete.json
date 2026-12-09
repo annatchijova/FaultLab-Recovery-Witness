@@ -1,0 +1,162 @@
+{
+  "canonicalize_version": "canonical-json.v1",
+  "payload": {
+    "bench_assessment": {
+      "candidate_prefixes": [
+        "H3"
+      ],
+      "matched_hypothesis": "H3",
+      "next_bench_probe": null,
+      "reason": "The reference signatures share a request and predict different subsequent events.",
+      "requested_experiment": "Capture an ordered diagnostic exchange through restart, transport recovery or readiness.",
+      "schema_version": "host-signature-assessment.v1",
+      "scope": "Ordered public events from one simulated host fixture",
+      "steps": [
+        {
+          "expected_by_hypothesis": {
+            "H0": "diagnostic_request",
+            "H1": "diagnostic_request",
+            "H2": "diagnostic_request",
+            "H3": "diagnostic_request"
+          },
+          "observed_event": "diagnostic_request",
+          "remaining": [
+            "H0",
+            "H1",
+            "H2",
+            "H3"
+          ],
+          "sequence": 1
+        },
+        {
+          "expected_by_hypothesis": {
+            "H0": "diagnostic_response",
+            "H1": "response_timeout",
+            "H2": "response_timeout",
+            "H3": "persistence_interrupted"
+          },
+          "observed_event": "persistence_interrupted",
+          "remaining": [
+            "H3"
+          ],
+          "sequence": 2
+        },
+        {
+          "expected_by_hypothesis": {
+            "H3": "recovery_started"
+          },
+          "observed_event": "recovery_started",
+          "remaining": [
+            "H3"
+          ],
+          "sequence": 3
+        },
+        {
+          "expected_by_hypothesis": {
+            "H3": "module_not_ready"
+          },
+          "observed_event": "module_not_ready",
+          "remaining": [
+            "H3"
+          ],
+          "sequence": 4
+        }
+      ]
+    },
+    "case_id": "HOST-recovery-incomplete",
+    "decision": "ABSTAIN",
+    "decision_scope": "The laboratory plan does not establish what happened in the real vehicle.",
+    "hypotheses": [
+      {
+        "id": "H0",
+        "mechanism": "nominal_diagnostic_exchange",
+        "prediction": "A diagnostic response should be followed by a ready-state event."
+      },
+      {
+        "id": "H1",
+        "mechanism": "module_power_drop",
+        "prediction": "A power interruption should be followed by module initialization evidence."
+      },
+      {
+        "id": "H2",
+        "mechanism": "transport_message_loss",
+        "prediction": "Message loss should produce timeouts without module initialization evidence."
+      },
+      {
+        "id": "H3",
+        "mechanism": "incomplete_module_recovery",
+        "prediction": "An interrupted persistent transition may leave recovery evidence without a healthy ready state."
+      }
+    ],
+    "mechanic_record": {
+      "dtcs": [
+        "U0100"
+      ],
+      "epistemic_status": "reported_by_mechanic_not_verified",
+      "freeze_frame": null,
+      "history": [],
+      "measurements": [],
+      "scanner_report": null,
+      "schema_version": "mechanic-record.v1",
+      "source": "mechanic"
+    },
+    "next_observation": "Does the module report a ready state after the recorded recovery attempt?",
+    "observations": [
+      {
+        "source": "mechanic",
+        "text": "Training example: intermittent diagnostic communication."
+      },
+      {
+        "case_id": "HOST-recovery-incomplete",
+        "clock_domain": "simulated",
+        "event_hash": "d9147d022e5ff5833b262b6d26fe020d8762a66c7bc868b47fecfa5008591a93",
+        "event_type": "diagnostic_request",
+        "observed": true,
+        "prev_hash": "0000000000000000000000000000000000000000000000000000000000000000",
+        "run_id": "88d6f88df8cb4f1ea6027c801f1731e2",
+        "schema_version": "event.v1",
+        "sequence": 1,
+        "source": "bench"
+      },
+      {
+        "case_id": "HOST-recovery-incomplete",
+        "clock_domain": "simulated",
+        "event_hash": "21ca44073b709904b92cfa793d39be674e8c50d216104ecb701b14f95b4ea5b8",
+        "event_type": "persistence_interrupted",
+        "observed": true,
+        "prev_hash": "d9147d022e5ff5833b262b6d26fe020d8762a66c7bc868b47fecfa5008591a93",
+        "run_id": "88d6f88df8cb4f1ea6027c801f1731e2",
+        "schema_version": "event.v1",
+        "sequence": 2,
+        "source": "bench"
+      },
+      {
+        "case_id": "HOST-recovery-incomplete",
+        "clock_domain": "simulated",
+        "event_hash": "0b1c318e6290f97f6f940102f824cb1b2c14d9e14a423589220e193ff5f12af4",
+        "event_type": "recovery_started",
+        "observed": true,
+        "prev_hash": "21ca44073b709904b92cfa793d39be674e8c50d216104ecb701b14f95b4ea5b8",
+        "run_id": "88d6f88df8cb4f1ea6027c801f1731e2",
+        "schema_version": "event.v1",
+        "sequence": 3,
+        "source": "bench"
+      },
+      {
+        "case_id": "HOST-recovery-incomplete",
+        "clock_domain": "simulated",
+        "event_hash": "f02ef91c566e66784ab4a24cc203dce907a34bdf7fe902ce80d68abe6ac2aa5f",
+        "event_type": "module_not_ready",
+        "observed": true,
+        "prev_hash": "0b1c318e6290f97f6f940102f824cb1b2c14d9e14a423589220e193ff5f12af4",
+        "run_id": "88d6f88df8cb4f1ea6027c801f1731e2",
+        "schema_version": "event.v1",
+        "sequence": 4,
+        "source": "bench"
+      }
+    ],
+    "schema_version": "case-file.v1"
+  },
+  "schema_version": "sealed-case-file.v1",
+  "sha256": "ecdfb3db382700359de41f5639e11b561eea4ec53f9dd0b08f2d7c6d7632acfa"
+}

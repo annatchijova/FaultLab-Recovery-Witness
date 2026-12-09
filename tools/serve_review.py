@@ -163,7 +163,11 @@ class Workspace(BaseHTTPRequestHandler):
         return b"".join(chunks)
 
     def allowed_host(self):
-        if self.headers.get("Host") == f"127.0.0.1:{self.server.server_port}":
+        # expected_host is an opt-in override (unset by the local CLI workspace,
+        # so getattr's default below reproduces the original 127.0.0.1-only
+        # behavior exactly); a deliberately public deployment sets it to None.
+        expected = getattr(self.server, "expected_host", f"127.0.0.1:{self.server.server_port}")
+        if expected is None or self.headers.get("Host") == expected:
             return True
         self.json(403, {"error": "Open the workspace using its 127.0.0.1 address."})
         return False
@@ -193,7 +197,10 @@ class Workspace(BaseHTTPRequestHandler):
         if not self.allowed_host():
             return
         origin = self.headers.get("Origin")
-        if origin is not None and origin != f"http://127.0.0.1:{self.server.server_port}":
+        # expected_origin follows the same opt-in override pattern as
+        # expected_host above.
+        expected_origin = getattr(self.server, "expected_origin", f"http://127.0.0.1:{self.server.server_port}")
+        if expected_origin is not None and origin is not None and origin != expected_origin:
             self.json(403, {"error": "Open cases from the local workspace."})
             return
         if (self.path == "/api/draft" and self.server.intake_model is not None
