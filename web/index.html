@@ -1,5 +1,5 @@
 <!doctype html>
-<html lang="es">
+<html lang="en">
 <head>
   <meta charset="utf-8">
   <meta name="viewport" content="width=device-width, initial-scale=1">
@@ -9,82 +9,85 @@
   <script defer src="/app.js"></script>
 </head>
 <body>
-  <a class="skip" href="#main">Ir al espacio de trabajo</a>
+  <a class="skip" href="#main" data-i18n="skip_link">Go to the case workspace</a>
   <header class="top">
     <div class="frame masthead">
       <a class="brand" href="/"><span class="mark" aria-hidden="true"></span> Recovery<span>Witness</span></a>
-      <span class="local"><i aria-hidden="true"></i> ESPACIO LOCAL</span>
+      <div class="masthead-right">
+        <span class="local" id="local-badge"><i aria-hidden="true"></i> <span id="local-badge-text" data-i18n="badge_local">LOCAL WORKSPACE</span></span>
+        <button id="lang-toggle" type="button" class="lang-toggle" aria-label="Switch language">ES</button>
+      </div>
     </div>
   </header>
   <main id="main" class="frame">
     <section class="intro" aria-labelledby="workspace">
       <div class="intro-copy">
-        <p class="eyebrow">EVIDENCIA DE DIAGNÓSTICO ECU</p>
-        <h1 id="workspace">Espacio del caso<span>.</span></h1>
-        <p>Contá qué observaste, revisá el registro y elegí la próxima comprobación. La simulación ayuda a separar hipótesis; no diagnostica el vehículo.</p>
+        <p class="eyebrow" data-i18n="eyebrow_evidence">ECU DIAGNOSTIC EVIDENCE</p>
+        <h1 id="workspace"><span data-i18n="workspace_title">Case workspace</span><span>.</span></h1>
+        <p data-i18n="workspace_intro">Tell us what you observed, review the record, and choose the next check. The simulation helps separate hypotheses; it does not diagnose the vehicle.</p>
       </div>
       <div class="hero-graphic" aria-hidden="true">
         <div class="circuit"></div><div class="chip"><span></span></div>
       </div>
     </section>
     <details class="panel judge-guide" id="judge-guide">
-      <summary>Preguntas para la demo</summary>
-      <p>Elegí una pregunta para ver la evidencia detrás de cada respuesta.</p>
+      <summary data-i18n="judge_guide_summary">Questions for the demo</summary>
+      <p data-i18n="judge_guide_help">Pick a question to see the evidence behind each answer.</p>
       <ul id="judge-prompts" class="judge-prompts"></ul>
     </details>
     <section class="panel intake" aria-labelledby="intake-title">
       <div class="panel-head">
-        <p id="intake-step" class="eyebrow">1 / 2 · DATOS DEL TALLER</p>
-        <h2 id="intake-title" tabindex="-1">¿Qué observaste?</h2>
-        <p id="intake-help">Describí lo que viste. Dejá en blanco lo que no sepas.</p>
+        <p id="intake-step" class="eyebrow" data-i18n="intake_step_1">1 / 2 · WORKSHOP DATA</p>
+        <h2 id="intake-title" tabindex="-1" data-i18n="intake_title_initial">What did you observe?</h2>
+        <p id="intake-help" data-i18n="intake_help_initial">Describe what you saw. Leave blank what you don't know.</p>
       </div>
       <form id="intake-form">
         <fieldset id="intake-fields">
           <legend class="sr-only">Mechanic observations</legend>
           <div class="intake-grid">
-            <label for="symptom">¿Qué pasó?
+            <label for="symptom"><span data-i18n="label_symptom">What happened?</span>
               <textarea id="symptom" name="symptom" maxlength="500" required rows="3"></textarea>
             </label>
-            <label for="conditions">¿Cuándo pasa?
+            <label for="conditions"><span data-i18n="label_conditions">When does it happen?</span>
               <textarea id="conditions" name="conditions" maxlength="500" rows="3"></textarea>
             </label>
-            <label for="dtcs">¿Qué códigos de falla leíste?
+            <label for="dtcs"><span data-i18n="label_dtcs">What fault codes did you read?</span>
               <input id="dtcs" name="dtcs" maxlength="500" placeholder="U0100, P0562">
             </label>
-            <label for="scanner">¿Qué más mostró el escáner?
+            <label for="scanner"><span data-i18n="label_scanner">What else did the scanner show?</span>
               <input id="scanner" name="scanner" maxlength="500">
             </label>
             <details class="intake-extra">
-              <summary>Instantánea del escáner, mediciones e historial</summary>
-              <label for="freeze-frame">¿Qué mostraba el escáner cuando guardó el código?
-                <input id="freeze-frame" name="freeze_frame" maxlength="500" placeholder="Engine speed, battery voltage, or other readings">
+              <summary data-i18n="details_snapshot_summary">Scanner snapshot, measurements, and history</summary>
+              <label for="freeze-frame"><span data-i18n="label_freeze_frame">What did the scanner show when it saved the code?</span>
+                <input id="freeze-frame" name="freeze_frame" maxlength="500" data-i18n-placeholder="placeholder_freeze_frame" placeholder="Engine speed, battery voltage, or other readings">
               </label>
               <div class="measurement-grid">
-                <label for="measurement-name">¿Qué mediste?
+                <label for="measurement-name"><span data-i18n="label_measurement_name">What did you measure?</span>
                   <input id="measurement-name" name="measurement_name" maxlength="500">
                 </label>
-                <label for="measurement-value">¿Qué valor dio?
+                <label for="measurement-value"><span data-i18n="label_measurement_value">What value did it read?</span>
                   <input id="measurement-value" name="measurement_value" maxlength="500">
                 </label>
-                <label for="measurement-unit">Unidad
+                <label for="measurement-unit"><span data-i18n="label_measurement_unit">Unit</span>
                   <input id="measurement-unit" name="measurement_unit" maxlength="500">
                 </label>
               </div>
-              <label for="history">¿Qué revisiones o reparaciones ya se hicieron?
+              <label for="history"><span data-i18n="label_history">What checks or repairs have already been done?</span>
                 <textarea id="history" name="history" maxlength="500" rows="2"></textarea>
               </label>
             </details>
           </div>
           <div id="intake-confirm" class="intake-confirm" hidden>
-            <label for="intake-scenario">Fuente de evaluación
-              <select id="intake-scenario"><option value="">Sin traza de banco</option></select>
+            <label for="intake-scenario"><span data-i18n="label_evaluation_source">Evaluation source</span>
+              <select id="intake-scenario"><option value="" data-i18n="option_no_bench_trace">No bench trace</option></select>
             </label>
           </div>
           <div class="intake-actions">
-            <button id="intake-primary" type="submit" class="primary">Preparar borrador local</button>
-            <button id="intake-ai" type="submit" hidden>Preparar con OpenAI</button>
-            <button id="intake-back" type="button" hidden>Volver a las respuestas</button>
-            <button id="intake-sample" type="button">Usar respuestas de ejemplo</button>
+            <button id="intake-primary" type="submit" class="primary" data-i18n="intake_primary_initial">Prepare local draft</button>
+            <button id="intake-ai" type="submit" hidden data-i18n="btn_prepare_openai">Prepare with OpenAI</button>
+            <button id="intake-back" type="button" hidden data-i18n="btn_back_to_answers">Back to answers</button>
+            <button id="intake-sample" type="button" data-i18n="btn_use_sample_answers">Use sample answers</button>
           </div>
         </fieldset>
       </form>
@@ -92,24 +95,24 @@
     </section>
     <div class="toolbar">
       <div class="choose">
-          <label class="button primary file-button">Abrir caso JSON
+          <label class="button primary file-button"><span data-i18n="btn_open_json_case">Open JSON case</span>
           <input id="file" type="file" accept=".json,application/json">
         </label>
         <div id="demos" class="demos" hidden>
           <label for="scenario" class="sr-only">Simulated host scenario</label>
           <select id="scenario"></select>
-          <button id="demo" type="button">Abrir resultado de ejemplo</button>
+          <button id="demo" type="button" data-i18n="btn_open_demo_result">Open sample result</button>
         </div>
       </div>
       <div class="choose">
-        <button id="download-case" type="button" disabled>Guardar caso</button>
-        <button id="pdf" class="export" type="button" disabled>Descargar PDF <span aria-hidden="true">↓</span></button>
+        <button id="download-case" type="button" disabled data-i18n="btn_save_case">Save case</button>
+        <button id="pdf" class="export" type="button" disabled><span data-i18n="btn_download_pdf">Download PDF</span> <span aria-hidden="true">↓</span></button>
       </div>
     </div>
     <p id="status" class="status" role="status"></p>
     <section id="empty" class="empty panel">
-      <h2>Abrí un caso sellado</h2>
-      <p>Completá los datos del taller, abrí un resultado de ejemplo o importá un caso existente.</p>
+      <h2 data-i18n="empty_title">Open a sealed case</h2>
+      <p data-i18n="empty_help">Fill in the workshop data, open a sample result, or import an existing case.</p>
     </section>
     <div id="case" hidden>
       <div class="case-heading">
@@ -117,72 +120,72 @@
         <span id="integrity-badge" class="badge"></span>
       </div>
       <section id="finding" class="panel finding" aria-labelledby="finding-title" hidden>
-        <p class="eyebrow">HALLAZGO DE LA TRAZA SIMULADA</p>
+        <p class="eyebrow" data-i18n="finding_eyebrow">SIMULATED TRACE FINDING</p>
         <h3 id="finding-title"></h3>
         <p id="finding-context"></p>
         <div class="finding-evidence">
           <div><h4 id="finding-step"></h4><p id="finding-observed"></p></div>
-          <div><h4>Otras firmas previstas</h4><ul id="finding-alternatives"></ul></div>
+          <div><h4 data-i18n="other_expected_signatures">Other expected signatures</h4><ul id="finding-alternatives"></ul></div>
         </div>
       </section>
       <div class="metrics">
-        <section class="metric lab-metric"><h3>Resultado del banco simulado</h3><p id="lab-result"></p></section>
-        <section class="metric"><h3>Sello del caso</h3><p id="seal"></p></section>
-        <section class="metric"><h3>Cadena de eventos</h3><p id="chain"></p></section>
-        <section class="metric"><h3>Eventos del host</h3><p id="event-count"></p></section>
+        <section class="metric lab-metric"><h3 data-i18n="metric_bench_result">Simulated bench result</h3><p id="lab-result"></p></section>
+        <section class="metric"><h3 data-i18n="metric_case_seal">Case seal</h3><p id="seal"></p></section>
+        <section class="metric"><h3 data-i18n="metric_event_chain">Event chain</h3><p id="chain"></p></section>
+        <section class="metric"><h3 data-i18n="metric_host_events">Host events</h3><p id="event-count"></p></section>
       </div>
       <div class="workspace-grid">
         <section class="panel">
-          <div class="panel-head"><h3>Secuencia de eventos del host</h3><p>Orden registrado en la simulación</p></div>
+          <div class="panel-head"><h3 data-i18n="host_events_heading">Host event sequence</h3><p data-i18n="host_events_sub">Order recorded in the simulation</p></div>
           <ol id="events" class="timeline"></ol>
-          <p id="no-events" hidden>No hay eventos del host registrados.</p>
+          <p id="no-events" hidden data-i18n="no_host_events">No host events recorded.</p>
         </section>
         <section class="panel" aria-labelledby="bench-plan-title">
           <div class="panel-head">
-            <h3 id="bench-plan-title">Plan de banco simulado recalculado</h3>
+            <h3 id="bench-plan-title" data-i18n="bench_plan_heading">Recomputed simulated bench plan</h3>
             <p id="bench-plan-status"></p>
           </div>
           <p id="bench-plan-request"></p>
           <ul id="bench-plan-predictions" class="bench-predictions"></ul>
-          <p class="status">Las predicciones salen de la secuencia pública del caso, no de observaciones del vehículo. El sello SHA-256 comprueba consistencia; no autentica quién produjo el caso.</p>
+          <p class="status" data-i18n="bench_plan_disclaimer">Predictions come from the case's public event sequence, not vehicle observations. The SHA-256 seal checks consistency; it does not authenticate who produced the case.</p>
         </section>
         <section class="panel decision">
-          <div class="panel-head"><h3>Seguimiento del vehículo</h3></div>
+          <div class="panel-head"><h3 data-i18n="vehicle_tracking_heading">Vehicle tracking</h3></div>
           <p id="scope"></p>
-          <div class="next"><h4>Próxima observación para revisión humana</h4><p id="next"></p></div>
-          <p class="vehicle-status">Decisión sobre el vehículo <strong id="decision"></strong></p>
+          <div class="next"><h4 data-i18n="next_obs_heading">Next observation for human review</h4><p id="next"></p></div>
+          <p class="vehicle-status"><span data-i18n="vehicle_decision_label">Vehicle decision</span> <strong id="decision"></strong></p>
         </section>
         <section class="panel wide">
-          <div class="panel-head"><h3>Hipótesis en competencia</h3><p id="assessment"></p></div>
+          <div class="panel-head"><h3 data-i18n="hypotheses_heading">Competing hypotheses</h3><p id="assessment"></p></div>
           <ul id="hypotheses" class="hypotheses"></ul>
         </section>
         <section class="panel wide" id="followup" hidden>
           <div class="panel-head">
-            <h3>Registrar un seguimiento del mecánico</h3>
-            <p>Elegí una pista estructurada que figure en el registro. Si falta o no es clara, elegí «Sin registro discriminante». La falta de evidencia no descarta un mecanismo.</p>
+            <h3 data-i18n="followup_heading">Record a mechanic follow-up</h3>
+            <p data-i18n="followup_help">Choose a structured clue that appears in the record. If it's missing or unclear, choose &laquo;No discriminating record&raquo;. Missing evidence does not rule out a mechanism.</p>
           </div>
-          <label for="followup-clue">¿Qué mostró el registro?</label>
-          <select id="followup-clue"><option value="">Elegir una pista</option></select>
-          <p class="status">Esto solo cambia la compatibilidad con el catálogo de referencia. No diagnostica el vehículo.</p>
-          <button id="followup-submit" type="button" disabled>Registrar seguimiento y actualizar candidatos</button>
+          <label for="followup-clue" data-i18n="label_followup_clue">What did the record show?</label>
+          <select id="followup-clue"><option value="" data-i18n="option_choose_a_clue">Choose a clue</option></select>
+          <p class="status" data-i18n="followup_disclaimer">This only changes compatibility with the reference catalogue. It does not diagnose the vehicle.</p>
+          <button id="followup-submit" type="button" disabled data-i18n="btn_submit_followup">Record follow-up and update candidates</button>
           <p id="followup-status" class="status" role="status"></p>
           <ol id="followup-history"></ol>
         </section>
         <section class="panel" id="mechanic">
-          <div class="panel-head"><h3>Evidencia reportada por el mecánico</h3></div>
+          <div class="panel-head"><h3 data-i18n="mechanic_evidence_heading">Evidence reported by the mechanic</h3></div>
           <ul id="observations"></ul>
           <div id="record"></div>
         </section>
         <section class="panel custody">
-          <div class="panel-head"><h3>Integridad del caso</h3></div>
+          <div class="panel-head"><h3 data-i18n="case_integrity_heading">Case integrity</h3></div>
           <p>SHA-256</p>
           <code id="digest"></code>
           <ul id="issues" hidden></ul>
-          <p>Los hashes comprueban la integridad de los datos recibidos. La identidad del productor y la procedencia de la captura requieren evidencia independiente.</p>
+          <p data-i18n="hashes_disclaimer">The hashes check the integrity of the received data. Producer identity and capture provenance require independent evidence.</p>
         </section>
       </div>
     </div>
   </main>
-  <footer class="frame">Recovery Witness <span>Revisión local del caso</span></footer>
+  <footer class="frame">Recovery Witness <span data-i18n="footer_tagline">Local case review</span></footer>
 </body>
 </html>

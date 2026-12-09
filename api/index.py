@@ -48,16 +48,20 @@ class handler(serve_review.Workspace):
     live native-bench subprocess."""
 
     def do_GET(self):
-        # The only pixel difference from the local tool: the "ESPACIO LOCAL"
-        # badge is wrong on a public URL. Patched at serve time, not in
-        # web/index.html, so the local workspace's own copy never drifts.
+        # The only pixel difference from the local tool: a marker telling
+        # app.js to show the "public read-only demo" badge instead of
+        # "local workspace" (STRINGS.badge_public in app.js). Set as a plain
+        # HTML attribute (not an inline <script>, which the parser executes
+        # at a timing this handler should not need to reason about) at serve
+        # time, not in web/index.html, so the local workspace's own copy
+        # never drifts.
         if self.path == "/":
             if not self.allowed_host():
                 return
             content = (serve_review.ROOT / "web" / "index.html").read_bytes()
             content = content.replace(
-                "ESPACIO LOCAL".encode("utf-8"),
-                "DEMO PÚBLICA DE SOLO LECTURA".encode("utf-8"),
+                b'<html lang="en">',
+                b'<html lang="en" data-public-demo="true">',
             )
             self.respond(200, content, "text/html; charset=utf-8")
             return
