@@ -17,13 +17,15 @@
     --warn-border: #6b5416;
     --warn-text: #f3d98a;
     --ok: #7ee2a8;
+    --dead: #e5737388;
+    --dead-text: #8a8f96;
   }
   @media (prefers-color-scheme: light) {
     :root:not([data-force-dark]) {
       --bg: #f6f8fa; --panel: #ffffff; --border: #d8dee4;
       --text: #1f2328; --muted: #57606a; --accent: #0969da;
       --warn-bg: #fff8e6; --warn-border: #f2d78a; --warn-text: #7a5c00;
-      --ok: #1a7f37;
+      --ok: #1a7f37; --dead: #d1242f55; --dead-text: #8c959f;
     }
   }
   * { box-sizing: border-box; }
@@ -31,7 +33,7 @@
     margin: 0; background: var(--bg); color: var(--text);
     font: 15px/1.55 -apple-system, "Segoe UI", Helvetica, Arial, sans-serif;
   }
-  main { max-width: 860px; margin: 0 auto; padding: 32px 20px 80px; }
+  main { max-width: 900px; margin: 0 auto; padding: 32px 20px 80px; }
   h1 { font-size: 1.5rem; margin: 0 0 4px; }
   .sub { color: var(--muted); margin: 0 0 24px; }
   .banner {
@@ -48,19 +50,54 @@
     font-size: 0.78rem; text-transform: uppercase; letter-spacing: 0.06em;
     color: var(--muted); margin: 0 0 12px;
   }
-  .decision {
-    display: inline-block; font-size: 1.05rem; font-weight: 700;
-    padding: 4px 14px; border-radius: 999px; background: #3a2f0d;
-    color: var(--warn-text); border: 1px solid var(--warn-border);
+  .mono { font-family: ui-monospace, "SF Mono", Consolas, monospace; font-size: 0.85rem; word-break: break-all; }
+  .ok { color: var(--ok); font-weight: 600; }
+
+  /* --- elimination narrative --- */
+  .elim-hero {
+    border: 1px solid var(--accent); background: color-mix(in srgb, var(--accent) 8%, var(--panel));
   }
+  .elim-intro { margin: 0 0 16px; font-size: 1rem; }
+  .elim-intro b { color: var(--accent); }
+  .step-row {
+    display: grid; grid-template-columns: 2.2em 1fr; gap: 10px;
+    padding: 10px 0; border-bottom: 1px dashed var(--border);
+  }
+  .step-row:last-child { border-bottom: none; }
+  .step-num {
+    font-weight: 700; color: var(--muted); font-size: 0.85rem; padding-top: 2px;
+  }
+  .step-event { font-size: 0.95rem; margin-bottom: 6px; }
+  .step-event .mono { font-size: 0.95rem; }
+  .hyp-chips { display: flex; flex-wrap: wrap; gap: 6px; }
+  .chip {
+    font-size: 0.78rem; padding: 2px 9px; border-radius: 999px;
+    border: 1px solid var(--border); font-family: ui-monospace, monospace;
+  }
+  .chip.alive { border-color: var(--accent); color: var(--accent); font-weight: 600; }
+  .chip.dead {
+    color: var(--dead-text); text-decoration: line-through;
+    border-color: var(--dead); opacity: 0.6;
+  }
+  .verdict {
+    margin-top: 18px; padding: 16px; border-radius: 8px;
+    background: color-mix(in srgb, var(--accent) 14%, transparent);
+    border: 1px solid var(--accent);
+  }
+  .verdict .mech { font-size: 1.15rem; font-weight: 700; color: var(--accent); }
+
+  .abstain-note {
+    font-size: 0.9rem;
+  }
+  .abstain-note .tag {
+    display: inline-block; font-weight: 700; padding: 2px 10px;
+    border-radius: 999px; background: var(--warn-bg); color: var(--warn-text);
+    border: 1px solid var(--warn-border); font-size: 0.85rem; margin-right: 8px;
+  }
+
   table { width: 100%; border-collapse: collapse; font-size: 0.92rem; }
   td, th { text-align: left; padding: 6px 8px; vertical-align: top; border-bottom: 1px solid var(--border); }
   th { color: var(--muted); font-weight: 600; width: 13em; }
-  ul { margin: 6px 0; padding-left: 1.3em; }
-  .mono { font-family: ui-monospace, "SF Mono", Consolas, monospace; font-size: 0.85rem; word-break: break-all; }
-  .ok { color: var(--ok); font-weight: 600; }
-  .hyp { margin-bottom: 10px; }
-  .hyp b { color: var(--accent); }
   footer { color: var(--muted); font-size: 0.85rem; margin-top: 28px; }
   footer a { color: var(--accent); }
 </style>
@@ -92,21 +129,30 @@
     </p>
   </section>
 
-  <section>
-    <h2>Rival hypotheses considered</h2>
-    <div id="hypotheses"></div>
+  <section class="elim-hero">
+    <h2>The investigation — four rivals, one survivor</h2>
+    <p class="elim-intro">
+      Four mechanisms could explain the same initial symptom. Each simulated
+      bench event rules candidates out in real time — watch the field narrow:
+    </p>
+    <div id="steps"></div>
+    <div class="verdict" id="verdict"></div>
   </section>
 
   <section>
-    <h2>Bench events observed (simulated host fixture)</h2>
-    <ul id="bench-events"></ul>
-  </section>
-
-  <section>
-    <h2>Decision</h2>
-    <p><span class="decision" id="decision"></span></p>
-    <p id="decision-scope" class="sub"></p>
-    <p id="next-observation"></p>
+    <h2>Why this isn't a diagnosis</h2>
+    <p class="abstain-note">
+      <span class="tag" id="decision-tag"></span>
+      <span id="decision-scope"></span>
+    </p>
+    <p class="abstain-note" style="margin-top:10px;">
+      Narrowing four rival <em>lab mechanisms</em> to one is not the same as
+      knowing what happened in the <em>real vehicle</em> — the bench never saw
+      the car. That's a deliberate boundary, not a missing feature: the system
+      refuses to convert a confident lab result into a vehicle-level claim it
+      cannot back. Proposed next observation:
+      <span id="next-observation" class="mono"></span>
+    </p>
   </section>
 
   <section>
@@ -138,6 +184,8 @@
 </main>
 
 <script>
+const HYP_LABEL = {}; // id -> mechanism name, filled once case.json loads
+
 fetch("case.json")
   .then(r => r.json())
   .then(sealed => {
@@ -149,29 +197,52 @@ fetch("case.json")
     document.getElementById("mechanic-observation").textContent =
       '"' + (mech ? mech.text : "") + '"';
 
-    const hyps = document.getElementById("hypotheses");
-    p.hypotheses.forEach(h => {
-      const div = document.createElement("div");
-      div.className = "hyp";
-      div.innerHTML = '<b>' + h.mechanism + '</b> (' + h.id + ') — ' + h.prediction;
-      hyps.appendChild(div);
+    p.hypotheses.forEach(h => { HYP_LABEL[h.id] = h.mechanism; });
+
+    const ba = p.bench_assessment;
+    const stepsEl = document.getElementById("steps");
+    let previousRemaining = Object.keys(HYP_LABEL); // all alive before step 1
+    ba.steps.forEach(step => {
+      const row = document.createElement("div");
+      row.className = "step-row";
+
+      const allIds = Object.keys(step.expected_by_hypothesis).length
+        ? Object.keys(step.expected_by_hypothesis)
+        : previousRemaining;
+
+      const chips = allIds.map(id => {
+        const alive = step.remaining.includes(id);
+        return '<span class="chip ' + (alive ? "alive" : "dead") + '">' +
+          id + ' ' + HYP_LABEL[id] + '</span>';
+      }).join("");
+
+      row.innerHTML =
+        '<div class="step-num">#' + step.sequence + '</div>' +
+        '<div>' +
+        '  <div class="step-event">observed: <span class="mono">' +
+             step.observed_event + '</span></div>' +
+        '  <div class="hyp-chips">' + chips + '</div>' +
+        '</div>';
+      stepsEl.appendChild(row);
+      previousRemaining = step.remaining;
     });
 
-    const events = document.getElementById("bench-events");
-    p.observations
-      .filter(o => o.source === "bench")
-      .sort((a, b) => a.sequence - b.sequence)
-      .forEach(ev => {
-        const li = document.createElement("li");
-        li.innerHTML = '<span class="mono">#' + ev.sequence + ' ' +
-          ev.event_type + '</span>';
-        events.appendChild(li);
-      });
+    const finalId = ba.matched_hypothesis;
+    const verdict = document.getElementById("verdict");
+    if (finalId) {
+      verdict.innerHTML =
+        'After ' + ba.steps.length + ' observed events, one rival survives: ' +
+        '<span class="mech">' + HYP_LABEL[finalId] + '</span> (' + finalId + ').';
+    } else {
+      verdict.innerHTML =
+        'After ' + ba.steps.length + ' observed events, no single known ' +
+        'mechanism survives intact — the system reports that honestly ' +
+        'instead of forcing a match.';
+    }
 
-    document.getElementById("decision").textContent = p.decision;
+    document.getElementById("decision-tag").textContent = p.decision;
     document.getElementById("decision-scope").textContent = p.decision_scope;
-    document.getElementById("next-observation").textContent =
-      "Proposed next observation: " + p.next_observation;
+    document.getElementById("next-observation").textContent = p.next_observation;
 
     return fetch("verified.json").then(r => r.json());
   })
