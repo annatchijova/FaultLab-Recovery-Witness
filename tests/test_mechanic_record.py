@@ -43,6 +43,24 @@ class MechanicRecordTests(unittest.TestCase):
         self.assertEqual(result["measurements"], [{"name": "battery_voltage", "value": "12", "unit": "V"}])
         self.assertEqual(result["history"], ["Battery replaced six months ago"])
 
+    def test_minimal_record_has_no_input_mode_or_edited_fields(self):
+        result = validate_mechanic_record(MechanicRecord())
+
+        self.assertIsNone(result["input_mode"])
+        self.assertEqual(result["edited_fields"], [])
+
+    def test_input_mode_and_edited_fields_round_trip(self):
+        result = validate_mechanic_record(
+            MechanicRecord(input_mode="openai", edited_fields=("symptom", "scanner"))
+        )
+
+        self.assertEqual(result["input_mode"], "openai")
+        self.assertEqual(result["edited_fields"], ["symptom", "scanner"])
+
+    def test_rejects_unknown_input_mode(self):
+        with self.assertRaises(ValueError):
+            validate_mechanic_record(MechanicRecord(input_mode="human"))
+
     def test_rejects_malformed_dtc_codes(self):
         for bad_code in ("0100", "X0100", "U010", "u0100", "U01000"):
             with self.subTest(code=bad_code):

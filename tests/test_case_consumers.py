@@ -118,6 +118,30 @@ class CaseConsumerTests(unittest.TestCase):
         with self.assertRaises(ValueError):
             report(json.dumps(document).encode())
 
+    def test_verifier_accepts_a_mechanic_record_with_provenance_fields(self):
+        payload = investigate(InvestigationInput(
+            "case", ("Intermittent timeout",), (),
+            mechanic_record=MechanicRecord(
+                dtcs=("U0100",), input_mode="openai", edited_fields=("symptom",)),
+        ))
+        document = build_case_file(payload)
+
+        result = verify_document(document)
+
+        self.assertTrue(result["case_schema_ok"])
+
+    def test_verifier_rejects_an_unknown_input_mode(self):
+        payload = investigate(InvestigationInput(
+            "case", ("Intermittent timeout",), (),
+            mechanic_record=MechanicRecord(dtcs=("U0100",)),
+        ))
+        payload["mechanic_record"]["input_mode"] = "human"
+        document = build_case_file(payload)
+
+        result = verify_document(document)
+
+        self.assertFalse(result["case_schema_ok"])
+
     def test_verifier_rejects_malformed_current_consumer_fields(self):
         for field, value in (("hypotheses", [{"mechanism": "missing prediction"}]),
                              ("bench_assessment", "not an object"),

@@ -42,6 +42,14 @@ class MechanicRecord:
     freeze_frame: Mapping[str, Any] | None = None
     measurements: tuple[Mapping[str, Any], ...] = field(default_factory=tuple)
     history: tuple[str, ...] = ()
+    # Additive, optional provenance (RW4-11): which intake draft mode produced
+    # this record, and which of its fields the mechanic edited away from that
+    # draft. None/empty means "no receipt-backed draft was involved" (a direct
+    # API caller, or a record built outside the intake flow entirely) -- this
+    # is itself informative, not a gap, because it is never trusted as proof
+    # a human reviewed anything; see docs/security-quarantine.md RW4-11.
+    input_mode: str | None = None
+    edited_fields: tuple[str, ...] = ()
 
 
 def _require_text(value: Any, field_name: str, *, max_length: int = _MAX_TEXT_LENGTH) -> str:
@@ -163,6 +171,14 @@ def _validate_measurements(measurements: Any) -> list[dict[str, Any]]:
     return result
 
 
+def _validate_input_mode(value: Any) -> str | None:
+    if value is None:
+        return None
+    if value not in ("local", "openai"):
+        raise ValueError("input_mode must be 'local', 'openai', or absent")
+    return value
+
+
 def validate_mechanic_record(record: MechanicRecord) -> dict[str, Any]:
     """Validate a MechanicRecord and return its canonical sealed-payload form."""
 
@@ -176,6 +192,8 @@ def validate_mechanic_record(record: MechanicRecord) -> dict[str, Any]:
         "dtcs": _validate_dtcs(record.dtcs),
         "measurements": _validate_measurements(record.measurements),
         "history": list(_require_text_tuple(record.history, "history")),
+        "input_mode": _validate_input_mode(record.input_mode),
+        "edited_fields": list(_require_text_tuple(record.edited_fields, "edited_fields")),
     }
     canonical["scanner_report"] = (
         _require_text(record.scanner_report, "scanner_report")

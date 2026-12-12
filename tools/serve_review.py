@@ -22,6 +22,8 @@ from mechanic_intake import answers, confirmed_record, evaluate, openai_draft
 from recovery_witness.narrator_openai import DEFAULT_MODEL
 from recovery_witness.followup import CLUES, MAX_FOLLOWUP_ROUNDS, apply_followup
 from recovery_witness.harness import build_case_file
+from recovery_witness.intake_receipt import discard_receipt, issue_receipt, read_receipt
+from recovery_witness.server_budget import load_budget_state, save_budget_state
 
 MAX_CASE = MAX_CASE_FILE_BYTES
 MAX_OPENAI_DRAFTS = 5
@@ -255,6 +257,15 @@ class Workspace(BaseHTTPRequestHandler):
         else:
             self.respond(200, result, "application/pdf", attachment=True)
 
+    def persist_budget(self):
+        """Save the in-memory call budgets so a restart cannot reset them (RW4-05/06)."""
+        path = getattr(self.server, "budget_state_path", None)
+        if path is not None:
+            save_budget_state(path, {
+                "openai_draft_count": self.server.openai_draft_count,
+                "evaluation_count": self.server.evaluation_count,
+            })
+
     def handle_draft(self, data):
         if not isinstance(data, dict) or set(data) != {"answers", "mode"}:
             raise ValueError("Invalid intake request.")
@@ -269,18 +280,23 @@ class Workspace(BaseHTTPRequestHandler):
                         self.json(429, {"error": "The OpenAI draft limit for this server has been reached."})
                         return
                     self.server.openai_draft_count += 1
+                    self.persist_budget()
                 draft = openai_draft(original, self.server.intake_model)
         else:
             raise ValueError("This synthesis mode is unavailable.")
-        self.json(200, {"draft": draft, "mode": mode})
+        receipt_id = issue_receipt(self.server.intake_receipts, mode, draft)
+        self.json(200, {"draft": draft, "mode": mode, "receipt_id": receipt_id})
 
     def handle_evaluation(self, data):
-        if not isinstance(data, dict) or set(data) != {"confirmed", "scenario"}:
+        if not isinstance(data, dict) or set(data) != {"confirmed", "scenario", "receipt_id"}:
             raise ValueError("Confirm the mechanic record and select an evaluation.")
         scenario = data["scenario"]
         if not isinstance(scenario, str) or (scenario and scenario not in self.server.cases):
             raise ValueError("Select an available host scenario.")
-        confirmed_record(data["confirmed"])
+        receipt_id = data["receipt_id"]
+        input_mode, edited_fields = read_receipt(
+            self.server.intake_receipts, receipt_id, data["confirmed"])
+        confirmed_record(data["confirmed"], input_mode=input_mode, edited_fields=edited_fields)
         if scenario:
             if not self.server.evaluation_slots.acquire(blocking=False):
                 self.json(429, {"error": "A host evaluation is already running."})
@@ -291,11 +307,15 @@ class Workspace(BaseHTTPRequestHandler):
                         self.json(429, {"error": "The host evaluation limit for this server has been reached."})
                         return
                     self.server.evaluation_count += 1
-                result = evaluate(data["confirmed"], scenario, self.server.bench)
+                    self.persist_budget()
+                result = evaluate(data["confirmed"], scenario, self.server.bench,
+                                   input_mode=input_mode, edited_fields=edited_fields)
             finally:
                 self.server.evaluation_slots.release()
         else:
-            result = evaluate(data["confirmed"], scenario, self.server.bench)
+            result = evaluate(data["confirmed"], scenario, self.server.bench,
+                               input_mode=input_mode, edited_fields=edited_fields)
+        discard_receipt(self.server.intake_receipts, receipt_id)
         self.respond(200, result, "application/json")
 
     def handle_followup(self, data):
@@ -323,6 +343,10 @@ def main():
     parser.add_argument("--openai-intake", action="store_true",
                         help="Enable opted-in OpenAI synthesis of mechanic answers.")
     parser.add_argument("--intake-model", default=DEFAULT_MODEL)
+    parser.add_argument("--budget-state-file", type=Path, default=ROOT / ".state" / "server-budget.json",
+                        help="Where the OpenAI-draft/host-evaluation call counts persist across restarts.")
+    parser.add_argument("--reset-budget", action="store_true",
+                        help="Zero the persisted call budgets before starting.")
     args = parser.parse_args()
     cases = {}
     if args.bench is not None:
@@ -330,18 +354,25 @@ def main():
             cases = demo_cases(args.bench.resolve())
         except (OSError, subprocess.SubprocessError) as error:
             print(f"Host demos unavailable. Case import is available. {error}", file=sys.stderr)
+    budget_state_path = args.budget_state_file
+    budget_state = ({name: 0 for name in ("openai_draft_count", "evaluation_count")}
+                     if args.reset_budget else load_budget_state(budget_state_path))
     with BoundedThreadingHTTPServer(("127.0.0.1", args.port), Workspace) as server:
         server.cases = cases
         server.bench = args.bench.resolve() if cases else None
         server.intake_model = args.intake_model if args.openai_intake else None
+        server.intake_receipts = {}
+        server.budget_state_path = budget_state_path
         server.openai_call_lock = Lock()
         server.openai_draft_lock = Lock()
-        server.openai_draft_count = 0
+        server.openai_draft_count = budget_state["openai_draft_count"]
         server.openai_draft_limit = MAX_OPENAI_DRAFTS
         server.evaluation_slots = BoundedSemaphore(MAX_CONCURRENT_HOST_EVALUATIONS)
         server.evaluation_budget_lock = Lock()
-        server.evaluation_count = 0
+        server.evaluation_count = budget_state["evaluation_count"]
         server.evaluation_limit = MAX_HOST_EVALUATIONS
+        if args.reset_budget:
+            save_budget_state(budget_state_path, budget_state)
         print(f"Recovery Witness at http://127.0.0.1:{server.server_port}", flush=True)
         try:
             server.serve_forever()

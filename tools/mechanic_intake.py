@@ -66,7 +66,7 @@ def openai_draft(original, model):
     return draft
 
 
-def confirmed_record(draft):
+def confirmed_record(draft, *, input_mode=None, edited_fields=()):
     record = answers(draft)
     measurement = {}
     for key in ("name", "value", "unit"):
@@ -80,6 +80,8 @@ def confirmed_record(draft):
         freeze_frame={"reported_snapshot": record["freeze_frame"]} if record["freeze_frame"] else None,
         measurements=(measurement,) if measurement else (),
         history=(record["history"],) if record["history"] else (),
+        input_mode=input_mode,
+        edited_fields=tuple(edited_fields),
     )
     validate_mechanic_record(reported)
     observations = (record["symptom"],)
@@ -88,8 +90,8 @@ def confirmed_record(draft):
     return observations, reported
 
 
-def evaluate(draft, scenario, bench):
-    observations, record = confirmed_record(draft)
+def evaluate(draft, scenario, bench, *, input_mode=None, edited_fields=()):
+    observations, record = confirmed_record(draft, input_mode=input_mode, edited_fields=edited_fields)
     run_id = uuid4().hex
     case_id = f"INTAKE-{run_id[:12]}"
     events = ()

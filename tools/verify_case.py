@@ -223,8 +223,19 @@ def _mechanic_record_schema_ok(record):
                                        or len(measurement["unit"]) > 2_000):
             return False
     history = record.get("history")
-    return (isinstance(history, list) and len(history) <= 50
-            and all(_text(entry) and len(entry) <= 2_000 for entry in history))
+    if not (isinstance(history, list) and len(history) <= 50
+            and all(_text(entry) and len(entry) <= 2_000 for entry in history)):
+        return False
+    # Both are additive and optional (RW4-11): absent means no receipt-backed
+    # draft was involved, which is itself a valid, honestly-reported state --
+    # never proof a human reviewed anything, only which mode's receipt the
+    # server itself redeemed, if any. See docs/security-quarantine.md.
+    input_mode = record.get("input_mode")
+    if input_mode is not None and input_mode not in ("local", "openai"):
+        return False
+    edited_fields = record.get("edited_fields", [])
+    return (isinstance(edited_fields, list) and len(edited_fields) <= 50
+            and all(_text(entry) and len(entry) <= 2_000 for entry in edited_fields))
 
 
 def _assessment_schema_ok(assessment):

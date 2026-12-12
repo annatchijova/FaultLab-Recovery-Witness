@@ -71,6 +71,10 @@ class handler(serve_review.Workspace):
         server.cases = PRELOADED_CASES
         server.bench = None
         server.intake_model = None
+        server.intake_receipts = {}
+        # Stateless serverless invocation: nothing survives between requests
+        # here anyway, so there is nothing to persist. See server_budget.py.
+        server.budget_state_path = None
         server.openai_call_lock = Lock()
         server.openai_draft_lock = Lock()
         server.openai_draft_count = 0

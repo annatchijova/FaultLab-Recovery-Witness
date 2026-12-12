@@ -410,6 +410,7 @@ const judgeQuestions = () => [
 let currentFile = null;
 let busy = false;
 let originalAnswers = null;
+let intakeReceiptId = null;
 let aiAvailable = false;
 let followupDefinitions = [];
 let followupRoundLimit = 8;
@@ -779,6 +780,7 @@ function intakeStage(mode) {
 byId("intake-back").addEventListener("click", () => {
   fillIntake(originalAnswers);
   originalAnswers = null;
+  intakeReceiptId = null;
   intakeStage(null);
 });
 
@@ -812,7 +814,7 @@ byId("intake-form").addEventListener("submit", async event => {
   const reviewing = originalAnswers !== null;
   const mode = event.submitter?.id === "intake-ai" ? "openai" : "local";
   const body = reviewing
-    ? {confirmed: fields, scenario: byId("intake-scenario").value}
+    ? {confirmed: fields, scenario: byId("intake-scenario").value, receipt_id: intakeReceiptId}
     : {answers: fields, mode};
   setBusy(true);
   intakeStatus(reviewing ? t("evaluating_record") : t("preparing_draft"));
@@ -823,12 +825,14 @@ byId("intake-form").addEventListener("submit", async event => {
       const view = await (await request("/api/review", file)).json();
       render(view, body.scenario ? t("source_workshop_simulated") : t("source_workshop"));
       currentFile = file;
+      intakeReceiptId = null;
       intakeStatus(t("evaluation_complete"));
       status(view.verification.valid ? t("case_opened") : t("case_opened_with_limitations"));
     } else {
-      const {draft} = await response.json();
+      const {draft, receipt_id} = await response.json();
       fillIntake(draft);
       originalAnswers = fields;
+      intakeReceiptId = receipt_id;
       intakeStage(mode);
     }
   } catch (error) {
