@@ -1,10 +1,12 @@
 # QNX 8 Environment Record
 
 **Status:** SDK installed; x86-64 QEMU smoke checks passed at two source
-revisions (2026-11-30 and 2026-12-07, see below); AArch64 runtime image still
-blocked by a missing startup binary.
+revisions (2026-11-30 and 2026-12-07, see below); six fixed scenarios plus the
+invalid-identifier case are byte-for-byte identical between host and QNX
+(2026-12-12, see below); AArch64 runtime image still blocked by a missing
+startup binary.
 **Recorded:** 2026-11-30; reverified against the current source revision on
-2026-12-07.
+2026-12-07; host/QNX output compared byte-for-byte on 2026-12-12.
 
 This note records the QNX setup, cross-compilation, and first target-runtime
 smoke checks for the Recovery Witness native bench. The SIFT VM runs Ubuntu and
@@ -304,12 +306,42 @@ The compatible package or BSP has not yet been identified.
   was through the QEMU serial console.
 - The AArch64 QNX binary has not been executed because image construction is
   blocked by the missing `startup-qemu-virt` input. Compilation remains verified.
-- QNX output has not been compared byte-for-byte with host output.
 - CMake-based cross-compilation and the repository's CTest suite were not run
   in the QNX SDK VM. The source was compiled directly with `q++`.
 - QNX IPC, persistence, interruption, timing, and kernel/user trace behavior
   remain untested. A boot and these smoke checks do not establish full backend
   conformance or semantic equivalence with the host fixtures.
+
+## 2026-12-12 byte-for-byte comparison, host vs. QNX
+
+This closes "Next QNX checks" item 3 below. Source SHA-256
+`60519d5cb97ab9a82b36da1c9d0b77cb71afc4ff6abae97dbca62f0c3d4c2d3b` (current
+repository `src/ecu_bench.cpp`, unchanged since 2026-12-07) was recompiled in
+the SIFT VM with the same documented command
+(`q++ -Vgcc_ntox86_64_gpp -std=c++17 -Wall -Wextra -Wpedantic -Werror`),
+producing the same artifact SHA-256
+`b9dcd39b207a28d55cf4e85b05344cd7bc3f1f510e4c10e393f03b093c3e1cde` already
+recorded on 2026-12-07. The binary transferred to the booted x86-64 QEMU guest
+matched its host copy by MD5 (`ec94e580650ff4633d1a55b8f8d0b626`) and file size
+(61872 bytes).
+
+The same six fixed scenarios plus the invalid-identifier case were run twice
+with identical `--case-id qnx-smoke-20261207` and matching `--run-id`/
+`--oracle-file` arguments: once on this Linux host (same source, built with
+the project's own CMake, not `q++`), once on the QNX x86-64 guest. All 13
+captured artifacts — six `*.events` streams, six `*.oracle.json` files, and
+the invalid-case-id stderr message — are **byte-for-byte identical** between
+host and QNX, after stripping a `\r` that the QEMU serial console adds to
+every line (confirmed to be a transport artifact of the `cat`-over-serial
+capture method, not program output: the host run was captured from a direct
+pipe with no TTY in between, so it never had a `\r` to strip). No event
+ordering, field, or oracle verdict differs between the two runs.
+
+This establishes byte-for-byte output equivalence for the six fixed
+scenarios and the one error path exercised. It does not cover the
+interactive protocol (`NEXT`/`CHECK_*` queries), QNX IPC, persistence,
+interruption, or timing semantics, which remain open per "What remains
+unverified" above.
 
 ## Next QNX checks
 
@@ -317,8 +349,18 @@ The compatible package or BSP has not yet been identified.
    image construction before claiming AArch64 runtime support.
 2. Investigate the `sshd.core` fault and keep the serial-console path available
    for target commands.
-3. Compare fixed-scenario and interactive outputs from QNX with host output.
+3. ~~Compare fixed-scenario and interactive outputs from QNX with host output.~~
+   Done for the six fixed scenarios and the invalid-case-id path on
+   2026-12-12 (see above). The interactive protocol is still unverified.
 4. Characterize QNX IPC, persistence, interruption, and tracing semantics and
    map them to the common evidence contract.
 5. Add a reproducible CMake cross-build path after choosing where CMake will
-   run and how it will reach the QNX SDK toolchain.
+   run and how it will reach the QNX SDK toolchain. `cmake/qnx-x86_64.toolchain.cmake`
+   and `cmake/qnx-aarch64.toolchain.cmake` were written on 2026-12-12 against
+   the compiler targets and environment layout recorded above
+   (`q++ -Vgcc_ntox86_64_gpp` / `-Vgcc_ntoaarch64le_gpp`, `QNX_HOST`/`QNX_TARGET`
+   from `qnxsdp-env.sh`). They were sanity-checked on this host only: with no
+   QNX environment sourced, `cmake --toolchain` fails with the intended
+   explanatory error instead of a generic compiler-detection failure. They
+   have not yet been run inside the SIFT VM against the real QNX SDK — that
+   is still open.
