@@ -10,6 +10,9 @@ const STRINGS = {
     badge_public: "PUBLIC READ-ONLY DEMO",
     eyebrow_evidence: "ECU DIAGNOSTIC EVIDENCE",
     workspace_title: "Case workspace",
+    public_title: "The module stopped responding. Did it restart?",
+    public_intro: "Compare two simulated faults after the same timeout. Open a recorded host case to see what separates them.",
+    open_message_loss: "Open the message-loss case",
     workspace_intro: "Tell us what you observed, review the record, and choose the next check. The simulation helps separate hypotheses; it does not diagnose the vehicle.",
     judge_guide_summary: "Questions for the demo",
     judge_guide_help: "Pick a question to see the evidence behind each answer.",
@@ -189,6 +192,9 @@ const STRINGS = {
     badge_public: "DEMO PÚBLICA DE SOLO LECTURA",
     eyebrow_evidence: "EVIDENCIA DE DIAGNÓSTICO ECU",
     workspace_title: "Espacio del caso",
+    public_title: "El módulo dejó de responder. ¿Se reinició?",
+    public_intro: "Compará dos fallas simuladas después de la misma espera agotada. Abrí un caso registrado en el host para ver qué las distingue.",
+    open_message_loss: "Abrir el caso de pérdida de mensajes",
     workspace_intro: "Contá qué observaste, revisá el registro y elegí la próxima comprobación. La simulación ayuda a separar hipótesis; no diagnostica el vehículo.",
     judge_guide_summary: "Preguntas para la demo",
     judge_guide_help: "Elegí una pregunta para ver la evidencia detrás de cada respuesta.",
@@ -431,6 +437,7 @@ function setBusy(value) {
   busy = value;
   for (const id of ["file", "scenario", "demo", "followup-clue"]) byId(id).disabled = value;
   byId("followup-submit").disabled = value || !byId("followup-clue").value;
+  byId("open-message-loss").disabled = value;
   byId("intake-fields").disabled = value;
   for (const button of byId("judge-prompts").querySelectorAll("button")) button.disabled = value;
   byId("pdf").disabled = value || !currentFile;
@@ -679,6 +686,11 @@ byId("file").addEventListener("change", event => {
   event.target.value = "";
 });
 
+byId("open-message-loss").addEventListener("click", event => {
+  byId("scenario").value = "message_loss";
+  openDemo("message_loss", event.currentTarget);
+});
+
 byId("demo").addEventListener("click", () => {
   const name = byId("scenario").value;
   openDemo(name, byId("demo"));
@@ -856,6 +868,7 @@ async function discoverDemos() {
     const {openai, scenarios: demos, followups, followup_round_limit: roundLimit} =
       await (await request("/api/intake-options")).json();
     showJudgeQuestions(demos);
+    byId("open-message-loss").hidden = document.documentElement.dataset.publicDemo !== "true" || !demos.includes("message_loss");
     aiAvailable = openai;
     followupDefinitions = followups;
     followupRoundLimit = roundLimit;
@@ -908,6 +921,8 @@ function applyStaticTranslations() {
   }
   if (document.documentElement.dataset.publicDemo === "true") {
     byId("local-badge-text").textContent = t("badge_public");
+    document.querySelector('[data-i18n="workspace_title"]').textContent = t("public_title");
+    document.querySelector('[data-i18n="workspace_intro"]').textContent = t("public_intro");
   }
   byId("lang-toggle").textContent = lang === "en" ? "ES" : "EN";
 }

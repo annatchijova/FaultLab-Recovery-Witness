@@ -23,11 +23,16 @@
     <section class="intro" aria-labelledby="workspace">
       <div class="intro-copy">
         <p class="eyebrow" data-i18n="eyebrow_evidence">ECU DIAGNOSTIC EVIDENCE</p>
-        <h1 id="workspace"><span data-i18n="workspace_title">Case workspace</span><span>.</span></h1>
+        <h1 id="workspace"><span data-i18n="workspace_title">Case workspace</span><span class="local-period">.</span></h1>
         <p data-i18n="workspace_intro">Tell us what you observed, review the record, and choose the next check. The simulation helps separate hypotheses; it does not diagnose the vehicle.</p>
+        <button type="button" id="open-message-loss" data-i18n="open_message_loss" hidden>Open the message-loss case</button>
       </div>
       <div class="hero-graphic" aria-hidden="true">
-        <div class="circuit"></div><div class="chip"><span></span></div>
+        <div class="circuit"></div>
+        <div class="trace">
+          <code>response_timeout</code>
+          <div class="branches"><code>module_restart</code><code>transport_recovered</code></div>
+        </div>
       </div>
     </section>
     <details class="panel judge-guide" id="judge-guide">
