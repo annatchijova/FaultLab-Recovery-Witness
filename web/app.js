@@ -927,6 +927,16 @@ async function discoverDemos() {
       await (await request("/api/intake-options")).json();
     showJudgeQuestions(demos);
     showCaseStudies(caseStudies || []);
+    if (document.documentElement.dataset.publicDemo === "true" &&
+        caseStudies?.length && !currentFile) {
+      const first = caseStudies[0];
+      const trigger = byId("case-study-list").querySelector("button");
+      openCase(
+        async () => (await request("/api/case-study/" + encodeURIComponent(first.id))).blob(),
+        "WORKSHOP CASE STUDY",
+        trigger,
+      );
+    }
     byId("open-message-loss").hidden = document.documentElement.dataset.publicDemo !== "true" || !demos.includes("message_loss");
     aiAvailable = openai;
     followupDefinitions = followups;
