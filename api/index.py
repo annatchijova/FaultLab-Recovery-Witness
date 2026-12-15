@@ -29,9 +29,11 @@ sys.path.insert(0, str(ROOT / "tools"))
 sys.path.insert(0, str(ROOT / "python"))
 
 import serve_review  # noqa: E402  (path must be set up first)
+from case_studies import load_case_studies  # noqa: E402
 
 FIXTURES_DIR = Path(__file__).resolve().parent / "_fixtures"
 PRELOADED_CASES = {p.stem: p.read_bytes() for p in sorted(FIXTURES_DIR.glob("*.json"))}
+CASE_STUDIES = load_case_studies(ROOT)
 
 EVALUATE_DISABLED_MESSAGE = (
     "Live evaluation against the simulated bench needs the local workspace "
@@ -69,6 +71,7 @@ class handler(serve_review.Workspace):
 
     def __init__(self, request, client_address, server):
         server.cases = PRELOADED_CASES
+        server.case_studies = CASE_STUDIES
         server.bench = None
         server.intake_model = None
         server.intake_receipts = {}

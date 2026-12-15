@@ -155,6 +155,10 @@ footer { display: flex; justify-content: space-between; gap: 12px; color: var(--
 .judge-prompts { list-style: none; padding: 0; margin: 16px 0 0; display: grid; gap: 8px; }
 .judge-prompts li { display: flex; align-items: center; justify-content: space-between; gap: 12px; flex-wrap: wrap; border-top: 1px solid var(--line); padding-top: 8px; }
 .judge-prompts button { text-align: left; }
+.case-study-list { list-style: none; padding: 0; margin: 16px 0 0; display: grid; gap: 10px; }
+.case-study-item { display: flex; align-items: center; justify-content: space-between; gap: 12px; flex-wrap: wrap; border-top: 1px solid var(--line); padding-top: 10px; }
+.case-study-item strong { display: block; }
+.case-study-link { display: block; margin-top: 4px; color: var(--accent); font: .78rem/1.4 var(--mono); overflow-wrap: anywhere; }
 .intake h2 { font-size: clamp(1.4rem, 3vw, 2rem); letter-spacing: -.04em; }
 .intake .eyebrow { color: var(--accent); margin: 0 0 4px; font-size: .72rem; }
 .intake fieldset { border: 0; margin: 0; padding: 0; min-width: 0; }

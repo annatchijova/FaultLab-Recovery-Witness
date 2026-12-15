@@ -16,6 +16,9 @@ const STRINGS = {
     workspace_intro: "Tell us what you observed, review the record, and choose the next check. The simulation helps separate hypotheses; it does not diagnose the vehicle.",
     judge_guide_summary: "Questions for the demo",
     judge_guide_help: "Pick a question to see the evidence behind each answer.",
+    case_studies_title: "Two additional workshop cases",
+    case_studies_help: "Open the sealed JSON automatically. The full explanation remains available in the linked Markdown case.",
+    case_study_open: "Open case",
     intake_step_1: "1 / 2 · WORKSHOP DATA",
     intake_step_2: "2 / 2 · MECHANIC RECORD",
     intake_title_initial: "What did you observe?",
@@ -148,6 +151,8 @@ const STRINGS = {
     previous_case_still_open: " The previous case is still open.",
     case_opened: "Case opened.",
     case_opened_with_limitations: "Case opened with evidence limitations.",
+    workshop_case_supported: "Supported workshop diagnosis",
+    workshop_case_plan: "This sealed workshop case contains recorded measurements, inspection findings and repair validation; it is not a simulated host trace.",
 
     preparing_pdf: "Preparing the PDF…",
     pdf_generated: "PDF generated.",
@@ -198,6 +203,9 @@ const STRINGS = {
     workspace_intro: "Contá qué observaste, revisá el registro y elegí la próxima comprobación. La simulación ayuda a separar hipótesis; no diagnostica el vehículo.",
     judge_guide_summary: "Preguntas para la demo",
     judge_guide_help: "Elegí una pregunta para ver la evidencia detrás de cada respuesta.",
+    case_studies_title: "Dos casos de taller adicionales",
+    case_studies_help: "Abrí el JSON sellado automáticamente. La explicación completa queda disponible en el caso Markdown vinculado.",
+    case_study_open: "Abrir caso",
     intake_step_1: "1 / 2 · DATOS DEL TALLER",
     intake_step_2: "2 / 2 · REGISTRO DEL MECÁNICO",
     intake_title_initial: "¿Qué observaste?",
@@ -330,6 +338,8 @@ const STRINGS = {
     previous_case_still_open: " El caso anterior sigue abierto.",
     case_opened: "Caso abierto.",
     case_opened_with_limitations: "Caso abierto con limitaciones de evidencia.",
+    workshop_case_supported: "Diagnóstico de taller respaldado",
+    workshop_case_plan: "Este caso de taller sellado contiene mediciones, inspección y validación de reparación; no es una traza simulada del host.",
 
     preparing_pdf: "Preparando el PDF…",
     pdf_generated: "PDF generado.",
@@ -481,7 +491,8 @@ function renderRecord(record, observations) {
   fields.append(details);
 }
 
-function benchResult(assessment, verification) {
+function benchResult(assessment, verification, caseType) {
+  if (caseType === "workshop-study") return t("workshop_case_supported");
   if (verification.bench_event_count === 0) return t("bench_no_trace");
   if (!verification.valid || !assessment) return t("bench_unavailable");
   const results = {
@@ -533,7 +544,7 @@ function renderFinding(assessment, events, match, result) {
 function render(view, source) {
   lastView = view;
   lastSource = source;
-  const {payload, sha256, verification, derived_bench_assessment: derivedBenchAssessment,
+  const {case_type: caseType, payload, sha256, verification, derived_bench_assessment: derivedBenchAssessment,
     bench_assessment_matches_events: assessmentMatchesEvents,
     hypothesis_catalogue_matches: hypothesisCatalogueMatches} = view;
   const events = payload.observations.filter(item => item.source === "bench");
@@ -547,7 +558,7 @@ function render(view, source) {
   setText("seal", verification.case_seal_ok ? t("seal_ok") : t("seal_failed"));
   setText("chain", verification.event_linkage_ok && verification.event_integrity_ok ? t("chain_ok") : t("chain_unavailable"));
   setText("event-count", verification.bench_event_count);
-  const result = benchResult(assessment, verification);
+  const result = benchResult(assessment, verification, caseType);
   setText("lab-result", result);
   const pivotalSequence = renderFinding(assessment, events, match, result);
   setText("digest", sha256);
@@ -580,7 +591,10 @@ function render(view, source) {
   }
 
   predictions.replaceChildren();
-  if (!assessment) {
+  if (caseType === "workshop-study") {
+    setText("bench-plan-status", t("workshop_case_plan"));
+    probeRequest.hidden = true;
+  } else if (!assessment) {
     setText("bench-plan-status", `${warningPrefix}${t("bench_status_no_recompute")}`);
     probeRequest.hidden = true;
   } else if (!verification.case_seal_ok || !verification.case_schema_ok) {
@@ -867,11 +881,36 @@ function showJudgeQuestions(demos) {
   }
 }
 
+function showCaseStudies(caseStudies) {
+  const list = byId("case-study-list");
+  list.replaceChildren();
+  for (const item of caseStudies) {
+    const row = element("li", undefined, "case-study-item");
+    const copy = element("div");
+    copy.append(element("strong", item.title));
+    const link = element("a", item.markdown, "case-study-link");
+    link.href = "https://github.com/annatchijova/FaultLab-Recovery-Witness/blob/main/" + encodeURI(item.markdown);
+    link.target = "_blank";
+    link.rel = "noopener";
+    copy.append(link);
+    const button = element("button", t("case_study_open"));
+    button.type = "button";
+    button.addEventListener("click", () => openCase(
+      async () => (await request("/api/case-study/" + encodeURIComponent(item.id))).blob(),
+      "WORKSHOP CASE STUDY",
+      button));
+    row.append(copy, button);
+    list.append(row);
+  }
+  byId("case-studies").hidden = caseStudies.length === 0;
+}
+
 async function discoverDemos() {
   try {
-    const {openai, scenarios: demos, followups, followup_round_limit: roundLimit} =
+    const {openai, scenarios: demos, case_studies: caseStudies, followups, followup_round_limit: roundLimit} =
       await (await request("/api/intake-options")).json();
     showJudgeQuestions(demos);
+    showCaseStudies(caseStudies || []);
     byId("open-message-loss").hidden = document.documentElement.dataset.publicDemo !== "true" || !demos.includes("message_loss");
     aiAvailable = openai;
     followupDefinitions = followups;

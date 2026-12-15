@@ -1,0 +1,104 @@
+{
+  "canonicalize_version": "canonical-json.v1",
+  "payload": {
+    "case_id": "WORKSHOP-starter-relay-contacts",
+    "data_classification": "Synthetic workshop case",
+    "decision": "SUPPORTED",
+    "decision_scope": "The recorded voltage measurements, component inspection and post-repair validation support the stated workshop diagnosis.",
+    "evidence": [
+      {
+        "label": "Control path",
+        "observed": "Authorization and PCM relay activation command were recorded."
+      },
+      {
+        "label": "Electrical measurement",
+        "observed": "10.17 V dropped across the closed relay contacts during failure."
+      },
+      {
+        "label": "Repair validation",
+        "observed": "Relay replacement restored operation across 40 starts and three overnight periods."
+      }
+    ],
+    "hypotheses": [
+      {
+        "id": "H1",
+        "mechanism": "degraded_starter_relay_contacts",
+        "prediction": "A large voltage drop should appear across the activated relay contacts while the command is present."
+      },
+      {
+        "id": "H2",
+        "mechanism": "immobilizer_or_pcm_authorization_failure",
+        "prediction": "The start authorization or relay activation command should be absent."
+      },
+      {
+        "id": "H3",
+        "mechanism": "starter_motor_failure",
+        "prediction": "The starter should fail even when adequate solenoid voltage is restored."
+      }
+    ],
+    "markdown_path": "cases/Case 2 \u2014 Intermittent starting failure caused by degraded starter relay contacts.md",
+    "mechanic_record": {
+      "dtcs": [],
+      "epistemic_status": "reported_by_mechanic_not_verified",
+      "freeze_frame": null,
+      "history": [
+        "Starter relay replaced; 15 cold starts, 25 warm starts and three overnight periods completed with zero recurrence."
+      ],
+      "measurements": [
+        {
+          "name": "Starter relay input during failure",
+          "unit": "V",
+          "value": "12.31"
+        },
+        {
+          "name": "Starter relay output during failure",
+          "unit": "V",
+          "value": "2.14"
+        },
+        {
+          "name": "Voltage drop across closed relay contacts",
+          "unit": "V",
+          "value": "10.17"
+        }
+      ],
+      "scanner_report": "Start authorization and PCM starter relay command were present; engine speed remained at 0 RPM during failure.",
+      "schema_version": "mechanic-record.v1",
+      "source": "mechanic"
+    },
+    "next_observation": "No additional diagnostic observation is required for this workshop case; the validation period was completed.",
+    "observations": [
+      {
+        "source": "mechanic",
+        "text": "Ford Focus 2.0, 2018: intermittent no-crank condition with normal cluster illumination and an occasional relay click."
+      },
+      {
+        "source": "mechanic",
+        "text": "The start request was authorized, the PCM commanded the starter relay and engine speed remained at 0 RPM during the failure."
+      },
+      {
+        "source": "mechanic",
+        "text": "During the unsuccessful attempt, relay input was 12.31 V but relay output was 2.14 V; voltage drop across closed contacts was 10.17 V."
+      },
+      {
+        "source": "mechanic",
+        "text": "A subsequent successful start showed 10.61 V at relay output and approximately 235 RPM."
+      },
+      {
+        "source": "mechanic",
+        "text": "Inspection found degraded and pitted electrical contacts inside the starter relay."
+      }
+    ],
+    "repair_validation": [
+      "Starter relay replaced",
+      "15 cold starts",
+      "25 warm starts",
+      "Three overnight parking periods",
+      "Zero unsuccessful starts"
+    ],
+    "schema_version": "case-study.v1",
+    "summary": "Degraded starter relay contacts created excessive voltage drop and prevented sufficient solenoid voltage during intermittent no-crank attempts.",
+    "title": "Intermittent starting failure caused by degraded starter relay contacts"
+  },
+  "schema_version": "sealed-case-study.v1",
+  "sha256": "6334c8835e5d6b50528cf6c2b2af8614d221ff92240c80f386ccac31fdc9dc18"
+}

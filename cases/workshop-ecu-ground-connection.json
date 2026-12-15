@@ -1,0 +1,106 @@
+{
+  "canonicalize_version": "canonical-json.v1",
+  "payload": {
+    "case_id": "WORKSHOP-ecu-ground-connection",
+    "data_classification": "Synthetic workshop case",
+    "decision": "SUPPORTED",
+    "decision_scope": "The recorded measurements, inspection and post-repair validation support the stated workshop diagnosis.",
+    "evidence": [
+      {
+        "label": "Electrical measurement",
+        "observed": "ECU ground voltage rose to 4.76 V while battery voltage remained stable."
+      },
+      {
+        "label": "Synchronized timing",
+        "observed": "Ground abnormality preceded the communication interruption."
+      },
+      {
+        "label": "Repair validation",
+        "observed": "Ground voltage returned to 0.03\u20130.06 V and no recurrence was recorded."
+      }
+    ],
+    "hypotheses": [
+      {
+        "id": "H1",
+        "mechanism": "defective_ecu_ground_connection",
+        "prediction": "A ground voltage rise should coincide with reduced effective ECU supply and communication loss."
+      },
+      {
+        "id": "H2",
+        "mechanism": "general_can_network_failure",
+        "prediction": "A general network fault should affect other monitored modules as well."
+      },
+      {
+        "id": "H3",
+        "mechanism": "internal_ecu_hardware_failure",
+        "prediction": "An internal fault would not be expected to align with an external ground abnormality."
+      }
+    ],
+    "markdown_path": "cases/Case 1 \u2014 Intermittent ECU failure caused by a defective ground connection.md",
+    "mechanic_record": {
+      "dtcs": [
+        "U0100"
+      ],
+      "epistemic_status": "reported_by_mechanic_not_verified",
+      "freeze_frame": null,
+      "history": [
+        "Ground connection cleaned and secured; 85 km road validation and 20 start cycles completed with zero recurrence."
+      ],
+      "measurements": [
+        {
+          "name": "ECU ground voltage during incident",
+          "unit": "V",
+          "value": "4.76"
+        },
+        {
+          "name": "Effective ECU supply during incident",
+          "unit": "V",
+          "value": "9.13"
+        },
+        {
+          "name": "ECU communication interruption",
+          "unit": "s",
+          "value": "3.8"
+        }
+      ],
+      "scanner_report": "ECU communication loss with other monitored modules still available.",
+      "schema_version": "mechanic-record.v1",
+      "source": "mechanic"
+    },
+    "next_observation": "No additional diagnostic observation is required for this workshop case; the validation period was completed.",
+    "observations": [
+      {
+        "source": "mechanic",
+        "text": "Volkswagen Golf 1.4 TSI, 2017: intermittent engine power loss and EPC warning."
+      },
+      {
+        "source": "mechanic",
+        "text": "ECU communication failed while ABS, body control and instrument cluster communication remained available; DTC U0100 was recorded."
+      },
+      {
+        "source": "mechanic",
+        "text": "During the incident, ECU ground voltage rose to 4.76 V and effective ECU supply voltage fell to 9.13 V."
+      },
+      {
+        "source": "mechanic",
+        "text": "Oscilloscope timing showed the ground rise before the approximately 3.8 second ECU communication interruption."
+      },
+      {
+        "source": "mechanic",
+        "text": "Physical inspection found oxidation and insufficient mechanical contact at the ECU ground connection."
+      }
+    ],
+    "repair_validation": [
+      "Ground connection restored and secured",
+      "85 km road test",
+      "20 engine start cycles",
+      "Zero ECU communication interruptions",
+      "Zero EPC or U0100 recurrence"
+    ],
+    "schema_version": "case-study.v1",
+    "summary": "High-resistance ECU ground connection reduced effective supply voltage and interrupted ECU communication.",
+    "title": "Intermittent ECU failure caused by a defective ground connection"
+  },
+  "schema_version": "sealed-case-study.v1",
+  "sha256": "0d4256e694ed6bce7bdbeb41f6af27a4c1bf8847583336592802eae3c9810a23"
+}

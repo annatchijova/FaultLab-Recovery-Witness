@@ -24,6 +24,7 @@ from recovery_witness.followup import CLUES, MAX_FOLLOWUP_ROUNDS, apply_followup
 from recovery_witness.harness import build_case_file
 from recovery_witness.intake_receipt import discard_receipt, issue_receipt, read_receipt
 from recovery_witness.server_budget import load_budget_state, save_budget_state
+from case_studies import case_study_metadata, load_case_studies, review_case_study
 
 MAX_CASE = MAX_CASE_FILE_BYTES
 MAX_OPENAI_DRAFTS = 5
@@ -101,6 +102,8 @@ def demo_cases(bench):
 
 def review(data):
     document = parse_document(data)
+    if document.get("schema_version") == "sealed-case-study.v1":
+        return review_case_study(data)
     verification = verify_document(document)
     if not verification["readable"]:
         raise ValueError(" / ".join(verification["issues"]))
@@ -185,6 +188,7 @@ class Workspace(BaseHTTPRequestHandler):
         elif self.path == "/api/intake-options":
             self.json(200, {"openai": self.server.intake_model is not None,
                             "scenarios": list(self.server.cases),
+                            "case_studies": case_study_metadata(getattr(self.server, "case_studies", {})),
                             "followups": [{"code": code, "label": definition["label"]}
                                           for code, definition in CLUES.items()],
                             "followup_round_limit": MAX_FOLLOWUP_ROUNDS})
@@ -192,6 +196,9 @@ class Workspace(BaseHTTPRequestHandler):
             self.json(200, list(self.server.cases))
         elif self.path.startswith("/api/demo/") and self.path[10:] in self.server.cases:
             self.respond(200, self.server.cases[self.path[10:]], "application/json")
+        elif (self.path.startswith("/api/case-study/")
+              and self.path[16:] in getattr(self.server, "case_studies", {})):
+            self.respond(200, self.server.case_studies[self.path[16:]], "application/json")
         else:
             self.json(404, {"error": "Workspace route not found."})
 
@@ -349,6 +356,7 @@ def main():
                         help="Zero the persisted call budgets before starting.")
     args = parser.parse_args()
     cases = {}
+    case_studies = load_case_studies(ROOT)
     if args.bench is not None:
         try:
             cases = demo_cases(args.bench.resolve())
@@ -359,6 +367,7 @@ def main():
                      if args.reset_budget else load_budget_state(budget_state_path))
     with BoundedThreadingHTTPServer(("127.0.0.1", args.port), Workspace) as server:
         server.cases = cases
+        server.case_studies = case_studies
         server.bench = args.bench.resolve() if cases else None
         server.intake_model = args.intake_model if args.openai_intake else None
         server.intake_receipts = {}
