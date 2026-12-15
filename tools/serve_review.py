@@ -40,6 +40,13 @@ ASSETS = {
     "/style.css": ("style.css", "text/css; charset=utf-8"),
     "/app.js": ("app.js", "text/javascript; charset=utf-8"),
 }
+DOWNLOADS = {
+    "/downloads/recovery-witness-qnx-global-hackathon.pdf": (
+        ROOT / "Recovery Witness · QNX Global Hackathon.pdf",
+        "application/pdf",
+        "Recovery-Witness-QNX-Global-Hackathon.pdf",
+    ),
+}
 
 
 class BoundedThreadingHTTPServer(ThreadingHTTPServer):
@@ -132,7 +139,7 @@ class Workspace(BaseHTTPRequestHandler):
         self.request.settimeout(10)
         super().setup()
 
-    def respond(self, status, data, media_type, *, attachment=False):
+    def respond(self, status, data, media_type, *, attachment=False, download_name=None):
         self.send_response(status)
         self.send_header("Content-Type", media_type)
         self.send_header("Content-Length", str(len(data)))
@@ -141,7 +148,8 @@ class Workspace(BaseHTTPRequestHandler):
         self.send_header("Content-Security-Policy",
                          "default-src 'self'; object-src 'none'; base-uri 'none'; frame-ancestors 'none'")
         if attachment:
-            self.send_header("Content-Disposition", 'attachment; filename="case-report.pdf"')
+            name = download_name or "case-report.pdf"
+            self.send_header("Content-Disposition", f'attachment; filename="{name}"')
         self.end_headers()
         self.wfile.write(data)
 
@@ -183,6 +191,10 @@ class Workspace(BaseHTTPRequestHandler):
         if self.path in ASSETS:
             name, media_type = ASSETS[self.path]
             self.respond(200, (ROOT / "web" / name).read_bytes(), media_type)
+        elif self.path in DOWNLOADS:
+            path, media_type, download_name = DOWNLOADS[self.path]
+            self.respond(200, path.read_bytes(), media_type, attachment=True,
+                         download_name=download_name)
         elif self.path == "/favicon.ico":
             self.respond(204, b"", "image/x-icon")
         elif self.path == "/api/intake-options":
