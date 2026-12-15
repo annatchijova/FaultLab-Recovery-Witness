@@ -2,6 +2,7 @@
 
 const byId = id => document.getElementById(id);
 const setText = (id, value) => { byId(id).textContent = value; };
+const setValue = (id, value) => { byId(id).value = value; };
 
 const STRINGS = {
   en: {
@@ -507,6 +508,23 @@ function renderRecord(record, observations) {
   fields.append(details);
 }
 
+function populateWorkshopIntake(payload) {
+  const observations = payload.observations?.filter(item => item.source === "mechanic") || [];
+  const record = payload.mechanic_record || {};
+  const fields = {
+    symptom: observations[0]?.text || "",
+    conditions: observations.slice(1, 2).map(item => item.text).join(" "),
+    dtcs: Array.isArray(record.dtcs) ? record.dtcs.join(", ") : "",
+    scanner: record.scanner_report || "",
+    "freeze-frame": record.freeze_frame ? JSON.stringify(record.freeze_frame) : "",
+    "measurement-name": record.measurements?.[0]?.name || "",
+    "measurement-value": record.measurements?.[0]?.value || "",
+    "measurement-unit": record.measurements?.[0]?.unit || "",
+    history: Array.isArray(record.history) ? record.history.join(" ") : "",
+  };
+  for (const [id, value] of Object.entries(fields)) setValue(id, value);
+}
+
 function benchResult(assessment, verification, caseType) {
   if (caseType === "workshop-study") return t("workshop_case_supported");
   if (verification.bench_event_count === 0) return t("bench_no_trace");
@@ -569,6 +587,7 @@ function render(view, source) {
 
   setText("source", source);
   setText("case-id", payload.case_id);
+  if (caseType === "workshop-study") populateWorkshopIntake(payload);
   setText("integrity-badge", verification.valid ? t("integrity_verified") : t("integrity_warning"));
   byId("integrity-badge").classList.toggle("warn", !verification.valid);
   setText("seal", verification.case_seal_ok ? t("seal_ok") : t("seal_failed"));
