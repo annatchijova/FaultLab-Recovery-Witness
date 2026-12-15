@@ -2,6 +2,23 @@
 
 ![Recovery Witness logo](visual/Recovery-Witness-3x2.jpg)
 
+## Visual evidence
+
+<table>
+  <tr>
+    <td><img src="visual/1.png" alt="Recovery Witness public demo" width="420"></td>
+    <td><img src="visual/2.png" alt="Recovery Witness workshop case intake" width="420"></td>
+  </tr>
+  <tr>
+    <td><img src="visual/3.png" alt="Recovery Witness supported workshop diagnosis" width="420"></td>
+    <td><img src="visual/4.png" alt="Recovery Witness mechanic evidence and case integrity" width="420"></td>
+  </tr>
+  <tr>
+    <td><img src="visual/qnx.png" alt="QNX QEMU startup console" width="420"></td>
+    <td><img src="visual/qnx1.png" alt="QNX runtime evidence in the SIFT virtual machine" width="420"></td>
+  </tr>
+</table>
+
 **[Live read-only demo](https://ecu-recovery-witness-showcase.vercel.app)** — the real Case Workspace frontend, with the six fixed scenarios preloaded. Live evaluation of new observations is local-only; see [Run the host vertical slice](#run-the-host-vertical-slice).
 
 **An automotive electronic-fault investigation laboratory.**
