@@ -19,7 +19,7 @@
   </tr>
 </table>
 
-**[Live read-only demo](https://ecu-recovery-witness-showcase.vercel.app)** — the real Case Workspace frontend, with the six fixed scenarios preloaded. Live evaluation of new observations is local-only; see [Run the host vertical slice](#run-the-host-vertical-slice).
+**[Open the live demo](https://ecu-recovery-witness-showcase.vercel.app)** · **[Read the QNX environment record](docs/qnx-environment.md)** · **[Explore the workshop cases](cases/)**
 
 **An automotive electronic-fault investigation laboratory.**
 
@@ -51,16 +51,75 @@ reports. Optional OpenAI features can draft mechanic answers or narrate a sealed
 case; they do not make the vehicle decision.
 
 The QNX 8 SDK is installed in the SIFT VM. `docs/qnx-environment.md` records
-cross-compilation for x86-64 and AArch64 plus x86-64 QEMU smoke checks,
-reverified against the current source revision. The AArch64 runtime image is
-blocked by a missing startup binary, and host/QNX parity is not established.
-Real-vehicle diagnosis, a general AI investigator, and the final demonstration
-format remain open.
+cross-compilation for x86-64 and AArch64, x86-64 QEMU smoke checks, and a
+byte-for-byte host/QNX output comparison against the current source revision.
+The AArch64 runtime image is still blocked by a missing startup binary.
+Real-vehicle diagnosis and a general AI investigator remain outside the current
+scope.
 
 The proposed construction sequence is in
 [`docs/preliminary-levels.md`](docs/preliminary-levels.md). The earlier,
 more ambitious recovery-auditor proposal is preserved as a deferred direction
 in [`docs/deferred-real-vehicle-proposal.md`](docs/deferred-real-vehicle-proposal.md).
+
+## Why I built this
+
+My father is a mechanic. I am not.
+
+I built Recovery Witness because I wanted to understand a problem he and other
+mechanics face: how do you explain a fault that has already disappeared?
+
+An electronic module can stop responding on the road and work perfectly by the
+time the car reaches the workshop. Several explanations may fit the same
+observations. Choose the wrong one, and someone might pay for a perfectly good
+part.
+
+I wanted to build something that could stand beside my father in that moment:
+something that respects his experience, helps him investigate competing
+explanations, and knows when the evidence is insufficient.
+
+What started as a project for my father became my first step into automotive
+engineering.
+
+## Why QNX
+
+QNX has a meaningful place in automotive software. For someone entering
+automotive development, this hackathon was an opportunity to learn in an
+environment that matters beyond the competition.
+
+I wanted to bring my approach to deterministic investigation and verifiable
+evidence closer to the systems used in real vehicles. Running the same C++
+scenario bench on Linux and QNX 8.0, then comparing the public outputs, gave
+that work a reproducible foundation.
+
+QNX helps design discriminating tests. It does not manufacture evidence about
+the real vehicle.
+
+## What I learned
+
+Mechanics, first of all. Before this project, I had never needed to understand
+my father's profession in such technical detail. Building Recovery Witness made
+me appreciate how much reasoning goes into deciding what to test next,
+especially when the original symptom is gone.
+
+I also learned that determinism requires deliberate engineering. Canonical
+serialization, explicit state and independent verification all matter.
+
+The most unexpected discovery was how many more automotive problems I now want
+to explore.
+
+## What's next
+
+The hackathon has a deadline. My work on Recovery Witness does not.
+
+The next steps are running the AArch64 build, comparing the interactive
+protocol on QNX, running CMake and CTest inside the QNX VM, and exploring native
+QNX message passing, persistence, timing and tracing. I also want to evaluate
+the system against real workshop cases alongside my father.
+
+Recovery Witness is the first of several automotive tools I want to build with
+QNX. I came here to build something for my father. I am leaving with a whole
+new field I want to keep exploring.
 
 ## The problem
 
@@ -294,10 +353,10 @@ The case seal and event chain are unkeyed hashes. They support integrity checks
 over the received bytes, but do not authenticate a producer or provide a
 trusted cross-run custody record. Two-file publication is ordered and
 collision-safe, but a process or system interruption can leave an orphan
-oracle. The QNX smoke checks have been reverified against the current native
-source revision (see [docs/qnx-environment.md](docs/qnx-environment.md)), but
-the host/QNX outputs have not been compared byte-for-byte, and the AArch64
-runtime image is unavailable. These limits are described in
+oracle. The QNX smoke checks and byte-for-byte host/QNX output comparison have
+been reverified against the current native source revision (see
+[docs/qnx-environment.md](docs/qnx-environment.md)); the AArch64 runtime image
+is unavailable. These limits are described in
 [host artifact custody](docs/host-artifact-custody.md) and the
 [host recorder sample contract](docs/host-recorder-sample.md).
 
