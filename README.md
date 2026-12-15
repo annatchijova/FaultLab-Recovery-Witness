@@ -1,5 +1,7 @@
 # Recovery Witness
 
+![Recovery Witness logo](visual/Recovery-Witness-3x2.jpg)
+
 **[Live read-only demo](https://ecu-recovery-witness-showcase.vercel.app)** — the real Case Workspace frontend, with the six fixed scenarios preloaded. Live evaluation of new observations is local-only; see [Run the host vertical slice](#run-the-host-vertical-slice).
 
 **An automotive electronic-fault investigation laboratory.**
